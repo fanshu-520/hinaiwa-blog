@@ -1,0 +1,25 @@
+---
+interface Props {
+  entries: {item:{title:string;slug:string;href:string;html:string;minutes:number};score:number;reason:string}[];
+  placement:'side'|'end';
+}
+const {entries,placement} = Astro.props;
+const end = placement==='end';
+const label = end?'接着读':'相关推荐';
+---
+<section class={end?'next related-end':'more-reading'} id={end?'continue':undefined} aria-label={label}>
+  <h2>{label}</h2>
+  <div class="related-list" data-related>
+    {entries.map(({item,score,reason},i)=>{
+      const photo=item.html.match(/<img\b[^>]*\bsrc="(\/blog\/media\/[0-9a-f]{64}\.webp)"/)?.[1];
+      return <a href={item.href} data-candidate={item.slug} data-score={score.toFixed(7)} hidden={i>=3}>
+        {photo&&<img src={photo} alt="" loading="lazy" decoding="async" width="160" height="96"/>}
+        <span class="related-text">
+          <small>{reason}<span aria-hidden="true">·</span>{item.minutes} 分钟</small>
+          <strong>{item.title}</strong>
+        </span>
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>
+      </a>
+    })}
+  </div>
+</section>

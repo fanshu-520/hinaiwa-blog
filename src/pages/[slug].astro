@@ -4,8 +4,13 @@ import Reads from '../Reads.astro';
 import PostInfo from '../PostInfo.astro';
 import {posts} from '../data';
 import {parseFragment, serialize} from 'parse5';
-export function getStaticPaths(){return posts.map((p,i)=>({params:{slug:p.slug},props:{p,next:posts[(i+1)%posts.length]}}))}
-const {p,next}=Astro.props;
+import {recommend} from '../related.mjs';
+import Recommendations from '../Recommendations.astro';
+export function getStaticPaths(){
+  const suggested = recommend(posts);
+  return posts.map(p=>({params:{slug:p.slug},props:{p,others:suggested.get(p.slug)}}));
+}
+const {p,others}=Astro.props;
 const doc = parseFragment(p.html);
 const textOf = (node: any): string => node.value ?? (node.childNodes ?? []).map(textOf).join('');
 const headings = doc.childNodes.flatMap(node =>
@@ -15,7 +20,6 @@ const headings = doc.childNodes.flatMap(node =>
   node.attrs.push({name:'id',value:id});
   return {id, label:textOf(node), sub:node.tagName==='h3'};
 });
-const others = posts.filter(item=>item.slug!==p.slug).slice(0,2);
 ---
 <Layout title={p.title} desc={p.summary}>
 <progress max="1" value="0" aria-label="阅读进度"></progress>
@@ -25,7 +29,7 @@ const others = posts.filter(item=>item.slug!==p.slug).slice(0,2);
   <div class="chapters">
     <a href="#main" aria-current="location">开篇</a>
     {headings.map(h=><a href={'#'+h.id} class:list={{sub:h.sub}}>{h.label}</a>)}
-    {next!==p&&<a href="#continue">接着读</a>}
+    {others.length>0&&<a href="#continue">接着读</a>}
   </div>
 </aside>
 <article class="text story">
@@ -35,7 +39,7 @@ const others = posts.filter(item=>item.slug!==p.slug).slice(0,2);
 <PostInfo post={p}/>
 <img class="banner" src={'/blog/'+p.cover+'.png'} alt="" width="240" height="124"/>
 <div class="prose" set:html={serialize(doc)}></div>
-{next!==p&&<a id="continue" class="next" href={next.href}><small>接着读</small>{next.title} →</a>}
+{others.length>0&&<Recommendations entries={others} placement="end"/>}
 </article>
 <aside class="reading-side" aria-label="阅读工具">
   <a class="read-meter" href="#main" aria-label="回到顶部" title="回到顶部" hidden>
@@ -43,9 +47,6 @@ const others = posts.filter(item=>item.slug!==p.slug).slice(0,2);
     <span><small>阅读进度</small><b>0%</b></span>
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V4m-7 7 7-7 7 7"/></svg>
   </a>
-  {others.length>0&&<section class="more-reading">
-    <h2 class="rail-title">其他文章</h2>
-    {others.map(item=><a href={item.href}><img src={'/blog/'+item.cover+'.png'} alt="" width="240" height="124" loading="lazy"/><span>{item.title}</span></a>)}
-  </section>}
+  {others.length>0&&<Recommendations entries={others} placement="side"/>}
 </aside>
 </div></Layout>

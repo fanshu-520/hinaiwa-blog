@@ -48,11 +48,27 @@ for(const button of document.querySelectorAll<HTMLButtonElement>('.copycode')){
   setTimeout(()=>button.textContent='复制代码',2000)
  };
 }
+// Apply a small, bounded popularity boost only to pre-selected articles.
+function readingScore(content:number, count:unknown){
+  const n=typeof count==='number' && Number.isSafeInteger(count) && count>0 ? count : 0;
+  return content * (1 + .12 * Math.min(1,Math.log1p(n)/Math.log(101)));
+}
+function orderRelated(totals:Record<string,unknown>){
+  for(const list of all('[data-related]')){
+    if(list.matches(':focus-within'))continue;
+    const links = [...list.querySelectorAll<HTMLAnchorElement>('[data-candidate]')];
+    const score = (a:HTMLAnchorElement)=>readingScore(Number(a.dataset.score),totals[a.dataset.candidate!]);
+    const ranked = [...links].sort((a,b)=>score(b)-score(a));
+    if(ranked.every((a,i)=>a===links[i]))continue;
+    ranked.forEach((a,i)=>{a.hidden=i>=3});
+    list.replaceChildren(...ranked);
+  }
+}
 // Browsing a list only reads totals. A foreground article may also qualify as a view.
 function showReads(nodes:HTMLElement[]){
  const slug=nodes.find(n=>n.dataset.detail==='yes')?.dataset.reads;
  const format=new Intl.NumberFormat('zh-CN');
- let sequence=0, timer=0, recorded=false;
+ let sequence=0, timer=0, recorded=false, ranked=false;
  async function refresh(article?:string){
   const current=++sequence;
   try{
@@ -62,7 +78,11 @@ function showReads(nodes:HTMLElement[]){
    });
    if(!res.ok)return;
    const totals=await res.json();
-   if(current!==sequence)return;
+   if(current!==sequence||!totals||typeof totals!=='object')return;
+   if(slug&&!ranked){
+    orderRelated(totals);
+    ranked=true
+   }
    for(const node of nodes){
     const count=totals[node.dataset.reads!];
     if(!Number.isSafeInteger(count)||count<0)continue;
