@@ -33,9 +33,9 @@ http://:8080 {
   @main host example.org
   @write not method GET HEAD
   @art path /assets/*
-  @pages path / /index.html /blog/*
+  @pages path / /robots.txt /index.html /blog/*
   @blog path /blog
-  @files path / /index.html /main.css /shortcuts.css /main.js /shortcuts.js /assets/harbour.webp /assets/harbour-day.webp /assets/naiwa.svg /assets/hi.svg /assets/icons.svg
+  @files path / /robots.txt /index.html /main.css /shortcuts.css /main.js /shortcuts.js /assets/harbour.webp /assets/harbour-day.webp /assets/naiwa.svg /assets/hi.svg /assets/icons.svg
   route {
     respond @write 405
     redir @www https://example.org{uri} 301

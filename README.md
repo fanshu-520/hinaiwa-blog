@@ -69,6 +69,21 @@ npm run preview
 
 [Caddy 示例](Caddyfile.example) 适合在已有 HTTPS 反向代理后与导航站共用。先替换示例域名、根目录与回环端口，保留外层请求的 Host。构建生成的 `blog.caddy` 与 Caddyfile 同级存放，放在网站目录之外。每次构建都应同步更新路由清单，先校验配置，再切换静态目录。核对首页、文章、归档及 RSS，必要时恢复上一版静态目录和配置。使用写作台时改用 [管理端的静态路由示例](admin/Caddyfile.example)。
 
+## 站点地图与文章元数据
+
+`SITE_URL` 决定规范网址和分享链接。页面的 `canonical` 与 `og:url` 指向同一个 HTTPS 地址。文章在 HTML 中使用 `BlogPosting` Microdata 标注标题、作者、分类、摘要、图片、正文、发布日期和修改时间，无需内联脚本。分享图优先使用正文第一张站内图片，缺图时使用文章封面。
+
+发布、更新或下线文章后，随博客一起更新下面两个文件。它们都由构建器生成，手动编辑会在下次构建时被覆盖。
+
+| 构建文件 | 公开路径 | 内容 |
+| --- | --- | --- |
+| `dist/sitemap.xml` | `/sitemap.xml` | 导航首页、博客首页、关于、归档和每篇已发布文章的规范网址 |
+| `dist/llms.txt` | `/llms.txt` | 站点入口，以及按分类列出的文章标题、链接、日期、摘要和 AI 生成标识 |
+
+静态部署使用最新的 `blog.caddy`，写作台使用对应的 Caddy 路由。服务器从 `blog/` 目录读取这两个文件，仅在域名根路径提供。使用其他服务器时也要配置同样的内部重写。根目录的 `/robots.txt` 由站点单独提供，可写入 `Sitemap: https://example.org/sitemap.xml`，替换为自己的域名。
+
+上线前使用与构建时相同的 `SITE_URL` 运行 [SEO 检查](scripts/check-seo.mjs)。脚本只读取 `dist/`，会核对规范网址、文章结构化数据、站点地图和文本索引中的漏项、重复链接或多余链接。上线后访问两个公开路径，确认可直接读取，且 `/blog/sitemap.xml` 和 `/blog/llms.txt` 不可访问。
+
 ## 可选的阅读计数
 
 文章前台连续显示 5 秒后发送同源统计请求，按香港自然日去重。启用前请阅读[统计口径与部署](counter/README.md)，使用博客项目内带统计路由的 Caddy 模板，并保留关于页面的数据说明。若只发布静态内容，请跳过计数服务与对应路由。写作台预览不计入阅读数。
@@ -80,7 +95,8 @@ npm run preview
 | `npm test` | 仅需 Node.js，检查写作台请求、上传、文章和资源规则 |
 | `python3 -B admin/test_validation.py` | 仅需 Python 标准库，检查发布配置、日期以及本机校验规则 |
 | `python3 -B counter/test.py -v` | 在 Linux 临时目录检查阅读数接口、跨日去重与限流 |
-| `npm run build` | 生成静态站并检查构建结果 |
+| `npm run build` | 生成静态站并检查构建结果，包含 SEO 检查 |
+| `SITE_URL=https://example.org node scripts/check-seo.mjs` | 单独复查已有构建产物，域名与构建时保持一致 |
 | `npm run studio` | 打包可选的写作台前端 |
 | `python3 admin/test.py` | 需要完整的 [Linux 写作台环境](admin/README.md)，在临时目录验证转换、发布、下线与回滚 |
 

@@ -11,6 +11,8 @@ export function getStaticPaths(){
   return posts.map(p=>({params:{slug:p.slug},props:{p,others:suggested.get(p.slug)}}));
 }
 const {p,others}=Astro.props;
+const bodyImage = p.html.match(/<img\b[^>]*\bsrc="(\/blog\/media\/[0-9a-f]{64}\.webp)"/)?.[1];
+const articleImage = bodyImage ?? '/blog/'+p.cover+'.png';
 const doc = parseFragment(p.html);
 const textOf = (node: any): string => node.value ?? (node.childNodes ?? []).map(textOf).join('');
 const headings = doc.childNodes.flatMap(node =>
@@ -21,7 +23,7 @@ const headings = doc.childNodes.flatMap(node =>
   return {id, label:textOf(node), sub:node.tagName==='h3'};
 });
 ---
-<Layout title={p.title} desc={p.summary}>
+<Layout title={p.title} desc={p.summary} article={p} shareImage={articleImage}>
 <progress max="1" value="0" aria-label="阅读进度"></progress>
 <div class="reading" data-cover={p.cover}>
 <aside class="outline" aria-label="文章目录">
@@ -32,13 +34,24 @@ const headings = doc.childNodes.flatMap(node =>
     {others.length>0&&<a href="#continue">接着读</a>}
   </div>
 </aside>
-<article class="text story">
+<article class="text story" itemscope itemtype="https://schema.org/BlogPosting">
+<link itemprop="mainEntityOfPage" href={new URL(p.href,Astro.site)}/>
+<meta itemprop="description" content={p.summary}/>
+<meta itemprop="image" content={new URL(articleImage,Astro.site)}/>
+<meta itemprop="dateModified" content={p.updatedAt}/>
 <a class="back" href="/blog/#articles">← 全部文章</a>
-<h1>{p.title}</h1>
-<div class="meta"><strong class={p.cover}>{p.category}</strong><time datetime={p.date}>{p.date}</time><span>{p.minutes} 分钟阅读</span><Reads slug={p.slug} detail/></div>
+<h1 itemprop="headline">{p.title}</h1>
+<div class="meta">
+  <strong class={p.cover} itemprop="articleSection">{p.category}</strong>
+  <time itemprop="datePublished" datetime={p.date}>{p.date}</time>
+  <span itemprop="author" itemscope itemtype={p.aiGenerated?'https://schema.org/Organization':'https://schema.org/Person'}>
+    <a itemprop="url" href="/blog/about/"><span itemprop="name">{p.aiGenerated?'奶娃的博客':'奶娃'}</span></a>
+  </span>
+  <span>{p.minutes} 分钟阅读</span><Reads slug={p.slug} detail/>
+</div>
 <PostInfo post={p}/>
 <img class="banner" src={'/blog/'+p.cover+'.png'} alt="" width="240" height="124"/>
-<div class="prose" set:html={serialize(doc)}></div>
+<div class="prose" itemprop="articleBody" set:html={serialize(doc)}></div>
 {others.length>0&&<Recommendations entries={others} placement="end"/>}
 </article>
 <aside class="reading-side" aria-label="阅读工具">

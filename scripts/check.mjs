@@ -27,14 +27,17 @@ for(const f of paths){
  const name=join('dist',f);
  assert(!lstatSync(name).isSymbolicLink());
  if(lstatSync(name).isDirectory())continue;
- assert(/^[\w./-]+\.(html|css|js|png|svg|webp|xml)$/.test(f),f);
+ assert(f==='llms.txt'||/^[\w./-]+\.(html|css|js|png|svg|webp|xml)$/.test(f),f);
  if(f.endsWith('.html'))check(parse(readFileSync(name,'utf8')),name);
 }
-for(const path of ['rss.xml','index.html','ui.js','theme.js','harbour.webp','harbour-day.webp'])assert(paths.includes(path),path);
+const rootFiles=['sitemap.xml','llms.txt'];
+for(const path of [...rootFiles,'rss.xml','index.html','ui.js','theme.js','harbour.webp','harbour-day.webp'])assert(paths.includes(path)&&lstatSync(join('dist',path)).isFile(),path);
 if(process.argv[2]!=='--studio'){
  for(const file of paths)if(file.startsWith('media/'))assert(used.has(file),'请先移走未被文章使用的图片。');
 }
 writeFileSync('media-used.json',JSON.stringify([...used]));
-const routes=paths.filter(f=>lstatSync(join('dist',f)).isFile()).map(f=>'/blog/'+f.replaceAll('\\','/').replace(/(^|\/)index\.html$/,'$1')).sort();
-writeFileSync('blog.caddy','@blogfiles path '+routes.join(' ')+'\nfile_server @blogfiles\n');
+const routes=paths.filter(f=>!rootFiles.includes(f)&&lstatSync(join('dist',f)).isFile()).map(f=>'/blog/'+f.replaceAll('\\','/').replace(/(^|\/)index\.html$/,'$1')).sort();
+const rootRoutes=rootFiles.map(f=>'route /'+f+' {\n  rewrite * /blog/'+f+'\n  file_server\n}\n').join('');
+writeFileSync('blog.caddy',rootRoutes+'@blogfiles path '+routes.join(' ')+'\nfile_server @blogfiles\n');
 console.log('Static file and link checks passed.');
+await import('./check-seo.mjs');

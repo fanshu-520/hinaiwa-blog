@@ -3,8 +3,9 @@ import {posts} from './data';
 import './style.css';
 import './reader.css';
 import './theme.css';
-const {title,desc="奶娃的个人博客，记录网络技术、旅行见闻和咖啡日常。",tab}=Astro.props;
+const {title,shareImage='/blog/harbour.webp',desc="奶娃的个人博客，记录网络技术、旅行见闻和咖啡日常。",tab,article}=Astro.props;
 const url=new URL(Astro.url.pathname,Astro.site);
+const image=new URL(shareImage,Astro.site);
 const links=[['首页','/blog/'],['归档','/blog/archive/'],['关于','/blog/about/']];
 ---
 <!doctype html>
@@ -15,8 +16,22 @@ const links=[['首页','/blog/'],['归档','/blog/archive/'],['关于','/blog/ab
 <meta name="theme-color" content="#0c1021"/>
 <title>{title} · Hi, Naiwa</title>
 <meta name="description" content={desc}/>
+<meta name="robots" content="max-image-preview:large"/>
+<meta property="og:url" content={url}/>
+<meta property="og:type" content={article?'article':'website'}/>
+<meta property="og:locale" content="zh_CN"/>
+<meta property="og:site_name" content="奶娃的博客"/>
 <meta property="og:title" content={title}/><meta property="og:description" content={desc}/>
-<meta property="og:image" content={new URL('/blog/harbour.webp',Astro.site)}/>
+<meta property="og:image" content={image}/>
+{article && <>
+  <meta property="article:published_time" content={article.date}/>
+  <meta property="article:modified_time" content={article.updatedAt}/>
+  <meta property="article:section" content={article.category}/>
+</>}
+<meta name="twitter:card" content="summary_large_image"/>
+<meta name="twitter:title" content={title}/>
+<meta name="twitter:description" content={desc}/>
+<meta name="twitter:image" content={image}/>
 <link rel="canonical" href={url}/>
 <link rel="icon" type="image/svg+xml" href="/blog/naiwa.svg"/>
 <link rel="alternate" type="application/rss+xml" title="奶娃的博客" href="/blog/rss.xml"/>
@@ -78,7 +93,7 @@ const links=[['首页','/blog/'],['归档','/blog/archive/'],['关于','/blog/ab
 </div>
 </footer>
 <dialog aria-label="搜索文章"><div class="row"><input type="search" autofocus placeholder="搜索标题、分类或摘要" aria-label="搜索标题、分类或摘要" maxlength="80"/><button id="close" aria-label="关闭搜索">×</button></div>
-<div class="results">{posts.map(p=><a href={p.href} data-info={p.summary}><small>{p.category}</small>{p.title}</a>)}<p role="status" hidden>没有找到文章，换个关键词试试。</p></div>
+<div class="results" data-nosnippet>{posts.map(p=><a href={p.href} data-info={p.summary}><small>{p.category}</small>{p.title}</a>)}<p role="status" hidden>没有找到文章，换个关键词试试。</p></div>
 </dialog>
 </body>
 </html>
