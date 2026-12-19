@@ -1,0 +1,14 @@
+node_modules/
+dist/
+.astro/
+.env*
+*.log
+*.pem
+*.key
+.npmrc
+public/ui.js
+public/*.png
+blog.caddy
+.DS_Store
+.vscode/
+.idea/

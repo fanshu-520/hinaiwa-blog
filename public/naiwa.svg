@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 40" shape-rendering="crispEdges">
+  <title>奶蛙</title>
+  <path fill="#181839" d="M16 1h8v1h3v1h2v1h2v2h2v2h1v2h1v3h1v8h1v4h1v3h1v8h-1v2h-2v1H4v-1H2v-2H1v-8h1v-3h1v-4h1v-8h1v-3h1V8h1V6h2V4h2V3h2V2h3z"/>
+  <path fill="#ee9050" d="M16 2h8v1h3v1h2v1h1v2h2v1h1v3h1v3h1v8h1v4h1v3h1v7h-2v1H4v-1H2v-7h1v-3h1v-4h1v-8h1v-3h1V8h1V7h2V5h1V4h2V3h3z"/>
+  <path fill="#ffb323" d="M16 2h7v1h2v1h2v1h2v2h1v2h1v2h1v3h1v9h1v4h1v3h1v5H3v-9h1v-4h1v-8h1v-3h1V8h1V7h2V5h1V4h2V3h3z"/>
+  <path fill="#ffc738" d="M16 3h7v1h2v1h2v2h2v2h1v3h1v10h-1v3h-2v2H9v-1H6V14h1v-3h1V9h1V7h2V5h2V4h3z"/>
+  <path fill="#ffde67" d="M16 2h7v1h-5v1h-3v1h-2v1h-2v2H9v2H8v3H7v8H6v4H5v2H4v-5h1v-8h1v-3h1V8h1V7h2V5h1V4h2V3h3z"/>
+  <path fill="#fff4b1" d="M16 2h5v1h-5zM13 3h3v1h-3zM11 4h2v1h-2zM9 6h1v1H9zM7 9h1v2H7zM6 13h1v3H6z"/>
+  <path fill="#f57262" d="M31 7h1v1h-1zM32 9h1v2h-1zM33 12h1v5h-1zM34 19h1v3h-1zM36 29h1v3h-1z"/>
+  <path fill="#d47b35" d="M6 34h2v-3h1v4H8v2H6zM30 31h1v2h1v3h-2z"/>
+  <path fill="#f5c191" d="M15 29h8v1h3v1h2v2h1v2h1v2H8v-3h1v-2h2v-1h2v-1h2z"/>
+  <path fill="#ffe7be" d="M15 29h7v1h3v1h1v2h1v3H9v-3h1v-1h1v-1h2v-1h2z"/>
+  <path fill="#fff6d6" d="M15 29h5v1h-5zM13 30h2v1h-2zM11 31h2v1h-2z"/>
+  <path fill="#627832" d="M9 11h4v1h1v1h1v4h-1v1h-1v1H9v-1H8v-1H7v-4h1v-1h1zM24 11h4v1h1v1h1v4h-1v1h-1v1h-4v-1h-1v-1h-1v-4h1v-1h1z"/>
+  <path fill="#97c34f" d="M9 12h4v1h1v4h-1v1H9v-1H8v-4h1zM24 12h4v1h1v4h-1v1h-4v-1h-1v-4h1z"/>
+  <path fill="#131323" d="M10 13h2v1h1v2h-1v1h-2v-1H9v-2h1zM25 13h2v1h1v2h-1v1h-2v-1h-1v-2h1zM13 21h2v1h7v-1h2v1h-1v1h-9v-1h-1z"/>
+</svg>

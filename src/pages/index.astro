@@ -1,0 +1,23 @@
+---
+import Layout from '../Layout.astro';
+import {posts,groups} from '../data';
+---
+<Layout title="奶娃的博客" tab="首页">
+<section class="hero">
+<div class="scenery" aria-hidden="true"><img width="1672" height="941" fetchpriority="high" src="/blog/harbour.webp" alt=""/><canvas></canvas></div>
+<div class="wrap intro">
+<div class="eyebrow"><i></i> NAIWA’S JOURNAL</div>
+<h1>奶娃的博客<span>.</span></h1>
+<p>写点技术，记点旅途，偶尔聊聊咖啡。</p>
+<a href="#articles" class="read">浏览文章 <svg viewBox="0 0 24 24"><path d="M12 4v16m-7-7 7 7 7-7"/></svg></a>
+</div>
+<div class="wrap cinema"><button id="motion" aria-label="暂停动效" title="暂停动效" hidden><svg viewBox="0 0 24 24"><path class="pause" d="M8 6v12m8-12v12"/><path class="play" d="M8 5v14l11-7z"/></svg></button></div>
+</section>
+<section id="articles" class="wrap">
+<div class="heading"><h2>最新文章</h2><div class="filters" role="group" aria-label="按分类筛选" hidden>{['全部',...groups].map((g,i)=><button aria-pressed={i===0?'true':'false'}>{g}</button>)}</div></div>
+<div class="grid">{posts.map(p=><a class="card" href={p.href} data-group={p.category}>
+<div class="picture"><img src={'/blog/'+p.cover+'.png'} alt="" width="240" height="124"/></div>
+<div class="detail"><div class="meta"><strong class={p.cover}>{p.category}</strong><time datetime={p.date}>{p.date.replaceAll('-','.')}</time><span>{p.minutes} 分钟阅读</span></div>
+<h3>{p.title}</h3><p>{p.summary}</p></div></a>)}</div>
+</section>
+</Layout>

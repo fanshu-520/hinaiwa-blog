@@ -1,0 +1,6 @@
+---
+import Layout from '../Layout.astro';
+import {posts} from '../data';
+---
+<Layout title="文章归档" tab="归档"><section class="text"><h1>文章归档</h1>
+{[...new Set(posts.map(p=>p.date.slice(0,4)))].map(year=><section><h2>{year}</h2>{posts.filter(p=>p.date.startsWith(year)).map(p=><a class="entry" href={p.href}><time>{p.date.slice(5)}</time><b>{p.title}</b><small>{p.category}</small></a>)}</section>)}</section></Layout>
