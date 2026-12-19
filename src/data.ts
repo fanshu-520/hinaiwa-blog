@@ -1,4 +1,5 @@
 import {parse} from 'yaml';
+import {statSync} from 'node:fs';
 import md from './markdown.mjs';
 import {checkPost} from './publication.mjs';
 const files=import.meta.glob<string>('./posts/*.md',{eager:true,query:'?raw',import:'default'});
@@ -12,6 +13,8 @@ export const posts=Object.entries(files).flatMap(([file,raw])=>{
  checkPost(slug,raw);
  const {title,category,date,summary,cover}=meta;
  if(!['signal','train','coffee'].includes(cover)||![title,category,summary,date].every(x=>typeof x==='string'&&x.trim())||!/^\d{4}-\d\d-\d\d$/.test(date)) throw Error(file);
- return [{slug,href:'/blog/'+slug+'/',title,category,date,summary,cover,html:md.render(match[2]),minutes:Math.max(1,Math.ceil(match[2].length/350))}];
+ const updatedAt=meta.updatedAt??statSync('src/posts/'+slug+'.md').mtime.toISOString();
+ if(typeof updatedAt!=='string'||!/^\d{4}-\d\d-\d\dT\d\d:\d\d(?::\d\d(?:\.\d+)?)?(?:Z|[+-]\d\d:\d\d)$/.test(updatedAt)||!Number.isFinite(Date.parse(updatedAt)))throw Error(file+' updatedAt');
+ return [{slug,href:'/blog/'+slug+'/',title,category,date,summary,cover,updatedAt,aiGenerated:meta.aiGenerated===true,html:md.render(match[2]),minutes:Math.max(1,Math.ceil(match[2].length/350))}];
 }).sort((a,b)=>b.date.localeCompare(a.date)||a.slug.localeCompare(b.slug));
 export const groups=[...new Set(posts.map(p=>p.category))];

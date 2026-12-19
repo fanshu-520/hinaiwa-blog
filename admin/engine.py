@@ -18,6 +18,7 @@ CODE=dict(zip('py js ts sh yml rb rs cs ps1 kt jsx tsx h hpp'.split(),
               'python javascript typescript bash yaml ruby rust csharp powershell kotlin javascript typescript c cpp'.split()))
 CODE.update({x:x for x in 'json sql css go java cpp c php xml toml yaml bash lua swift dart ini diff dockerfile nginx kotlin rust vue scala graphql perl'.split()})
 LIMIT=256*1024
+FIELDS=('title','category','date','cover','summary')
 def now():return dt.datetime.now(ZoneInfo('Asia/Hong_Kong'))
 def stamp():return now().strftime('%Y%m%d-%H%M%S-')+secrets.token_hex(3)
 def safe(s):return re.sub(r'[\x00-\x08\x0b-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]','',str(s))
@@ -46,15 +47,24 @@ def read(p):
     require(m,'文章头格式不正确。')
     meta=yaml.safe_load(m[1])
     require(isinstance(meta,dict) and not meta.get('draft'),'请将未发布的文章移至私有草稿目录。')
-    return {**{k:str(meta[k]) for k in ['title','date','cover','category','summary']},'body':m[2].rstrip('\n')}
+    return {**{k:str(meta[k]) for k in FIELDS},'body':m[2].rstrip('\n'),
+            'aiGenerated':meta.get('aiGenerated') is True,'updatedAt':str(meta.get('updatedAt') or '')}
 def pack(d):
-    return '---\n'+''.join(k+': '+json.dumps(d[k],ensure_ascii=False)+'\n' for k in ('title','category','date','cover','summary'))+'---\n'+d['body'].rstrip('\n')+'\n'
+    fields=FIELDS+tuple(k for k in ('aiGenerated','updatedAt') if d.get(k))
+    return '---\n'+''.join(k+': '+json.dumps(d[k],ensure_ascii=False)+'\n' for k in fields)+'---\n'+d['body'].rstrip('\n')+'\n'
+def inherit_info(d,source):
+    # Metadata belongs to this article. Never take it from the editor form.
+    if not source.is_file():return d
+    old=read(source)
+    same=all(d[k]==old[k] for k in FIELDS) and d['body'].rstrip('\n')==old['body']
+    return {**d,'aiGenerated':old['aiGenerated'],'updatedAt':old['updatedAt'] if same else ''}
 def summary(s):
     x=re.sub(r'\x60{3}[\s\S]*?\x60{3}|~~~[\s\S]*?~~~',' ',s)
     x=' '.join(re.sub(r'[#>*_~\[\]\x60]','',x).split())
     return (x[:65]+'…' if len(x)>65 else x) or '代码笔记'
 def draft(path,d):
     require(len(d['body'].encode())<=LIMIT,'正文超过 256 KB，请拆分。')
+    d=inherit_info(d,path if path.exists() else LIVE/'posts'/path.name)
     write(path,pack(d))
 def listing(folder):return sorted(folder.glob('*.md'),key=lambda p:p.stat().st_mtime_ns,reverse=True)
 def secretcheck(text):
@@ -171,7 +181,10 @@ def publish(action,slug='',initial=None):
         if action=='发布':
             d=read(DRAFTS/target.name)
             require(d['body'].strip() and d['title'].strip(),'标题和正文不能为空。')
-            secretcheck(pack(d));write(target,pack(d))
+            d=inherit_info(d,target)
+            if not d.get('updatedAt'):d['updatedAt']=now().isoformat(timespec='seconds')
+            secretcheck(pack(d))
+            if not target.exists() or read(target)!=d:write(target,pack(d))
         elif action=='下线':
             require(len(listing(posts))>1,'请保留至少一篇文章。')
             d=read(target)

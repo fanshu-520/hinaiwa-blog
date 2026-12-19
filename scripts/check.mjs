@@ -8,7 +8,7 @@ function check(node,name){
  if(node.tagName){
   const tag=node.tagName, attrs=Object.fromEntries(node.attrs.map(a=>[a.name,a.value]));
   assert(!['iframe','style','embed','object','base','form','foreignObject'].includes(tag),name);
-  if(tag==='script')assert(attrs.src==='/blog/ui.js?v=3'&&node.childNodes.length===0,name);
+  if(tag==='script')assert(attrs.src==='/blog/ui.js?v=4'&&node.childNodes.length===0,name);
   for(const [k,v] of Object.entries(attrs)){
    assert(!/^on|^style$|^srcdoc$/i.test(k),name);
    if(k!=='src'&&k!=='href')continue;

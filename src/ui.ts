@@ -150,4 +150,45 @@ function showReads(nodes:HTMLElement[]){
 }
 const readNodes=all('[data-reads]');
 if(readNodes.length)showReads(readNodes);
+
+const minute=60_000, hour=60*minute;
+function editLabel(age:number){
+ const hours=Math.floor(age/hour), days=Math.floor(hours/24);
+ if(age<minute)return '刚刚编辑';
+ const parts=[];
+ if(days)parts.push(days+' 天');
+ if(hours%24)parts.push(hours%24+' 小时');
+ if(!hours)parts.push(Math.floor(age/minute)+' 分钟');
+ return '上次编辑于 '+parts.join(' ')+'前';
+}
+function showEditTimes(elements:HTMLTimeElement[]){
+ const entries=elements.map(node=>({node,at:Date.parse(node.dateTime)})).filter(e=>Number.isFinite(e.at));
+ let timer=0;
+ function update(){
+  clearTimeout(timer);
+  if(document.hidden||!entries.length)return;
+  const now=Date.now();
+  let delay=hour;
+  for(const {node,at} of entries){
+   const age=now-at;
+   // If the reader's clock is behind, keep an absolute time until it catches up.
+   if(age<0){
+    node.textContent='上次编辑于 '+node.title;
+    delay=Math.min(delay,-age);
+    continue;
+   }
+   const text=editLabel(age);
+   if(node.textContent!==text)node.textContent=text;
+   const unit=age<hour?minute:hour;
+   delay=Math.min(delay,unit-age%unit);
+  }
+  timer=window.setTimeout(update,delay);
+ }
+ document.addEventListener('visibilitychange',update);
+ addEventListener('pageshow',update);
+ addEventListener('pagehide',()=>clearTimeout(timer));
+ update();
+}
+const editTimes=[...document.querySelectorAll<HTMLTimeElement>('time[data-edited]')];
+if(editTimes.length)showEditTimes(editTimes);
 export {};

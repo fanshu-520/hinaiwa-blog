@@ -1,6 +1,7 @@
 ---
 import Layout from '../Layout.astro';
 import Reads from '../Reads.astro';
+import PostInfo from '../PostInfo.astro';
 import {posts,groups} from '../data';
 ---
 <Layout title="奶娃的博客" tab="首页">
@@ -19,6 +20,6 @@ import {posts,groups} from '../data';
 <div class="grid">{posts.map(p=><a class="card" href={p.href} data-group={p.category}>
 <div class="picture"><img src={'/blog/'+p.cover+'.png'} alt="" width="240" height="124"/><Reads slug={p.slug}/></div>
 <div class="detail"><div class="meta"><strong class={p.cover}>{p.category}</strong><time datetime={p.date}>{p.date.replaceAll('-','.')}</time><span>{p.minutes} 分钟阅读</span></div>
-<h3>{p.title}</h3><p>{p.summary}</p></div></a>)}</div>
+<h3>{p.title}</h3><p>{p.summary}</p><PostInfo post={p}/></div></a>)}</div>
 </section>
 </Layout>

@@ -97,4 +97,18 @@ th+th,td+td{text-align:right}
 .picture .reads svg{color:#ffdb99}
 .text .meta{flex-wrap:wrap;row-gap:6px}
 .meta>.reads{gap:5px}
+.post-info,.last-edit,.ai-label{display:inline-flex;align-items:center}
+.post-info{display:flex;flex-wrap:wrap;gap:7px 12px;color:var(--muted);font-size:12px;line-height:1.6;font-variant-numeric:tabular-nums}
+.ai-label{border:1px solid #bbadff52;background:#b7a5ff12;color:#d4caff;padding:1px 8px;border-radius:6px;font-size:12px;font-weight:550;white-space:nowrap}
+.last-edit{gap:5px;min-width:0}
+.last-edit svg{width:14px;height:14px;flex:none}
+.text>.post-info{margin-top:12px;font-size:13px}
+.card,.detail{display:flex;flex-direction:column}
+.card .picture{flex:none}
+.detail{flex:1}
+.detail .meta{flex-wrap:wrap;row-gap:4px}
+.detail .post-info{padding-top:16px;margin-top:auto}
+.entry{display:grid;grid-template-columns:auto minmax(0,1fr) auto;row-gap:7px}
+.entry .post-info{grid-column:2/-1}
+@media(max-width:480px){.entry .post-info{grid-column:1/-1}.post-info{column-gap:9px}}
 @media(prefers-reduced-motion:no-preference){.reads{animation:read-in .33s ease-out}@keyframes read-in{from{opacity:0;transform:translateY(3px)}}}
