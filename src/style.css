@@ -24,7 +24,7 @@ nav a:hover:after,nav [aria-current]:after{transform:scaleX(1)}nav [aria-current
 .tools{margin-left:auto;gap:8px}.tools a,.tools button,#motion{justify-content:center;width:40px;height:40px;border-radius:50%}
 .tools a:hover,.tools button:hover,#motion:hover{background:#ffffff15}
 .tools .portal{width:auto;gap:5px;padding:0 16px;border-radius:22px;border:1px solid #ffffff50;font-size:14px;margin-left:8px}.portal svg{width:16px}
-.hero{isolation:isolate;position:relative;overflow:hidden;height:clamp(460px,37vw,710px);display:grid;align-items:center;background:#202364}
+.hero{isolation:isolate;position:relative;overflow:hidden;height:clamp(392px,calc(100svh - 322px),950px);display:grid;align-items:center;background:#202364}
 .scenery,.hero:after,.scenery canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .scenery{z-index:-2;background:url("/blog/harbour.webp") 50% 56%/cover no-repeat}
 .hero:after{content:"";z-index:-1;background:linear-gradient(0deg,var(--bg) 0%,transparent 22%),linear-gradient(90deg,#0c1025e8 0%,#101437af 26%,#11143f0f 62%,transparent)}
@@ -70,14 +70,14 @@ progress{appearance:none;position:fixed;inset:0 0 auto;width:100%;height:3px;bor
 @media(prefers-reduced-motion:no-preference){
 .intro>*{animation:rise .72s var(--ease) backwards}.intro h1{animation-delay:.08s}.intro p{animation-delay:.16s}.read{animation-delay:.24s}
 .scenery{animation:settle 2s var(--ease) backwards}
-.card,.text,dialog[open]{animation:reveal .55s var(--ease) backwards}.card:nth-child(2){animation-delay:.07s}.card:nth-child(3){animation-delay:.14s}
+dialog[open]{animation:reveal .55s var(--ease) backwards}
 ::view-transition-old(root){animation-duration:.16s}::view-transition-new(root){animation:rise .36s var(--ease)}
 }
 @media(max-width:1050px){.wrap{width:90%}.grid{gap:15px}.detail{padding:16px}.meta{font-size:12px;gap:8px}.meta>span:not(.reads):before{margin-right:8px}.bar{gap:34px}.scenery{background-position:60% 55%}}
-@media(max-width:830px){.grid{grid-template-columns:repeat(2,1fr)}.bar{height:72px}.tools .portal{display:none}.hero{height:430px}.intro h1{font-size:46px}.scenery{background-position:76% 55%}.hero:after{background:linear-gradient(0deg,var(--bg),transparent 25%),linear-gradient(90deg,#0c1025ee,#10143787 44%,transparent 74%)}}
+@media(max-width:830px){.grid{grid-template-columns:repeat(2,1fr)}.bar{height:72px}.tools .portal{display:none}.hero{height:clamp(390px,calc(100svh - 320px),700px)}.intro h1{font-size:46px}.scenery{background-position:76% 55%}.hero:after{background:linear-gradient(0deg,var(--bg),transparent 25%),linear-gradient(90deg,#0c1025ee,#10143787 44%,transparent 74%)}}
 @media(max-width:640px){
 .wrap{width:89%}.bar{gap:0;height:64px;justify-content:space-between}.logo{font-size:17px;gap:6px}.logo img{width:28px;height:28px}nav{gap:17px;font-size:14px}.tools{margin:0;gap:0}.tools a,.tools button{width:32px}.tools svg{width:18px}
-.hero{height:490px;align-items:start}.scenery{background-position:94% bottom}.scenery{top:auto;height:83%}.hero:before{content:"";position:absolute;inset:0;background:linear-gradient(#171c53,#242b7b 17.2%,transparent 39%);z-index:-1}
+.hero{height:clamp(430px,calc(100svh - 310px),595px);align-items:start}.scenery{background-position:94% bottom}.scenery{top:auto;height:83%}.hero:before{content:"";position:absolute;inset:0;background:linear-gradient(#171c53,#242b7b 17.2%,transparent 39%);z-index:-1}
 .hero:after{background:linear-gradient(0deg,var(--bg),transparent 19%),linear-gradient(125deg,#121733c9,transparent 65%)}.intro{padding-top:104px}
 .eyebrow{font-size:10px}.intro h1{font-size:42px;margin:9px 0}.intro p{font-size:14px}
 .read{margin-top:24px;font-size:13px;padding:8px 16px;gap:6px}.cinema{bottom:12px}
@@ -112,3 +112,20 @@ th+th,td+td{text-align:right}
 .entry .post-info{grid-column:2/-1}
 @media(max-width:480px){.entry .post-info{grid-column:1/-1}.post-info{column-gap:9px}}
 @media(prefers-reduced-motion:no-preference){.reads{animation:read-in .33s ease-out}@keyframes read-in{from{opacity:0;transform:translateY(3px)}}}
+
+.prose>*,.about>p{--lift:23px}
+.card{--lift:34px}
+@keyframes grow-line{from{transform:scaleX(.08)}to{transform:scaleX(1)}}
+@media screen and (prefers-reduced-motion:no-preference){
+  :root:not(.still) .prose h2:is(.float-up,.float-in)::after{animation:grow-line .58s .1s var(--ease) backwards}
+}
+@keyframes float-in{from{opacity:.22;translate:0 var(--lift,32px)}to{opacity:1;translate:0 0}}
+@keyframes float-up{from{opacity:.87;translate:0 var(--lift,32px)}to{opacity:1;translate:0 0}}
+@media screen and (prefers-reduced-motion:no-preference){
+  :root:not(.still) .peek:not(:focus-visible){translate:0 var(--lift,32px);opacity:.87}
+  :root:not(.still) .float-up{animation:float-up .67s cubic-bezier(.2,.74,.21,1) backwards}
+  :root:not(.still) .float-in{animation:float-in .62s cubic-bezier(.2,.74,.21,1) backwards}
+  :root:not(.still) :is(.tile,.card):is(.float-up,.float-in):nth-child(3n+2){animation-delay:.065s}
+  :root:not(.still) :is(.tile,.card):is(.float-up,.float-in):nth-child(3n){animation-delay:.13s}
+  :is(.float-up,.float-in):focus-visible{animation:none!important}
+}

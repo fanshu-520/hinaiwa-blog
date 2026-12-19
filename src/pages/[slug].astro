@@ -3,18 +3,49 @@ import Layout from '../Layout.astro';
 import Reads from '../Reads.astro';
 import PostInfo from '../PostInfo.astro';
 import {posts} from '../data';
+import {parseFragment, serialize} from 'parse5';
 export function getStaticPaths(){return posts.map((p,i)=>({params:{slug:p.slug},props:{p,next:posts[(i+1)%posts.length]}}))}
 const {p,next}=Astro.props;
-
+const doc = parseFragment(p.html);
+const textOf = (node: any): string => node.value ?? (node.childNodes ?? []).map(textOf).join('');
+const headings = doc.childNodes.flatMap(node =>
+  'tagName' in node && ['h2','h3'].includes(node.tagName) ? [node] : []
+).map((node,i) => {
+  const id = 'section-' + (i+1);
+  node.attrs.push({name:'id',value:id});
+  return {id, label:textOf(node), sub:node.tagName==='h3'};
+});
+const others = posts.filter(item=>item.slug!==p.slug).slice(0,2);
 ---
 <Layout title={p.title} desc={p.summary}>
 <progress max="1" value="0" aria-label="阅读进度"></progress>
-<article class="text">
+<div class="reading" data-cover={p.cover}>
+<aside class="outline" aria-label="文章目录">
+  <h2 class="rail-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5h13M8 12h10M8 19h13M3 5h.2M3 12h.2M3 19h.2"/></svg>文章目录</h2>
+  <div class="chapters">
+    <a href="#main" aria-current="location">开篇</a>
+    {headings.map(h=><a href={'#'+h.id} class:list={{sub:h.sub}}>{h.label}</a>)}
+    {next!==p&&<a href="#continue">接着读</a>}
+  </div>
+</aside>
+<article class="text story">
 <a class="back" href="/blog/#articles">← 全部文章</a>
 <h1>{p.title}</h1>
 <div class="meta"><strong class={p.cover}>{p.category}</strong><time datetime={p.date}>{p.date}</time><span>{p.minutes} 分钟阅读</span><Reads slug={p.slug} detail/></div>
 <PostInfo post={p}/>
 <img class="banner" src={'/blog/'+p.cover+'.png'} alt="" width="240" height="124"/>
-<div class="prose" set:html={p.html}></div>
-{next!==p&&<a class="next" href={next.href}><small>接着读</small>{next.title} →</a>}
-</article></Layout>
+<div class="prose" set:html={serialize(doc)}></div>
+{next!==p&&<a id="continue" class="next" href={next.href}><small>接着读</small>{next.title} →</a>}
+</article>
+<aside class="reading-side" aria-label="阅读工具">
+  <a class="read-meter" href="#main" aria-label="回到顶部" title="回到顶部" hidden>
+    <span class="dial" aria-hidden="true"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="29"/><circle class="arc" cx="32" cy="32" r="29" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100"/></svg><img src="/blog/naiwa.svg" width="32" height="32" alt=""/></span>
+    <span><small>阅读进度</small><b>0%</b></span>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V4m-7 7 7-7 7 7"/></svg>
+  </a>
+  {others.length>0&&<section class="more-reading">
+    <h2 class="rail-title">其他文章</h2>
+    {others.map(item=><a href={item.href}><img src={'/blog/'+item.cover+'.png'} alt="" width="240" height="124" loading="lazy"/><span>{item.title}</span></a>)}
+  </section>}
+</aside>
+</div></Layout>
