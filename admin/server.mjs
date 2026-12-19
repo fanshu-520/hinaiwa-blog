@@ -1,19 +1,32 @@
 import Fastify from 'fastify';
 import {get as httpGet} from 'node:http';
-import {readFileSync,existsSync,mkdirSync,writeFileSync} from 'node:fs';
+import {readFileSync,existsSync,mkdirSync,writeFileSync,lstatSync,chmodSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {spawn} from 'node:child_process';
 import {randomBytes,createHash} from 'node:crypto';
 import {homedir} from 'node:os';
 import sharp from 'sharp';
+import {studioPort,allowedRequest,isImageUpload,IMAGE_LIMIT} from './policy.mjs';
 const base=fileURLToPath(new URL('.',import.meta.url));
-const port=Number(process.env.STUDIO_PORT||8787);
+if(process.platform!=='linux'||!process.getuid()||!existsSync('/proc/net/tcp')){
+ throw Error('请使用非 root Linux 账户，并确保可读 /proc/net/tcp。');
+}
+const config=lstatSync(base+'config.json');
+if(!config.isFile()||config.uid!==process.getuid()||(config.mode&0o077)){
+ throw Error('请使用当前写作账户独占的 admin/config.json 普通文件，权限 0600。');
+}
+const port=studioPort(process.env.STUDIO_PORT);
 const media=homedir()+'/Blog/images/';
 const token=randomBytes(32).toString('hex');
 const origin='http://127.0.0.1:'+port;
 const app=Fastify({logger:false,bodyLimit:12*1024*1024,requestTimeout:30000,connectionTimeout:120000,keepAliveTimeout:8000});
 process.umask(0o077);
-mkdirSync(media,{recursive:true,mode:0o700});
+for(const path of [homedir()+'/Blog',homedir()+'/Blog/images']){
+ if(!existsSync(path))mkdirSync(path,{mode:0o700});
+ const info=lstatSync(path);
+ if(!info.isDirectory()||info.uid!==process.getuid())throw Error('请检查写作目录及其所有权。');
+ chmodSync(path,0o700);
+}
 const trusted=new WeakSet();
 function allowed(sock){
  if(trusted.has(sock))return true;
@@ -26,9 +39,7 @@ function allowed(sock){
 app.addHook('onRequest',async(req,reply)=>{
  reply.headers({'cache-control':'no-store','x-content-type-options':'nosniff','referrer-policy':'no-referrer','x-frame-options':'DENY','cross-origin-resource-policy':'same-origin','cross-origin-opener-policy':'same-origin','permissions-policy':'camera=(), microphone=(), geolocation=(), payment=(), usb=()',
  'content-security-policy':"default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'"});
- const h=req.headers;
- if(h.host!=='127.0.0.1:'+port || !allowed(req.raw.socket) || (h['sec-fetch-site']&&!['same-origin','none'].includes(h['sec-fetch-site'])) || (h.origin&&h.origin!==origin) ||
- (req.method==='POST'&&(h.origin!==origin||h['x-studio']!==token)))return reply.code(403).send({error:'请用管理账户建立 SSH 隧道，打开 '+origin+' 并刷新。'});
+ if(!allowedRequest(req.method,req.headers,port,token)||!allowed(req.raw.socket))return reply.code(403).send({error:'请用管理账户建立 SSH 隧道，打开 '+origin+' 并刷新。'});
 });
 app.setErrorHandler((err,req,reply)=>reply.code(err.statusCode||500).send({error:err.statusCode===413?'文件过大':'请求失败，请检查文件或重新连接隧道。'}));
 const assets={'/':'web/index.html','/style.css':'web/style.css','/bundle.js':'web/bundle.js','/reader.css':'../src/reader.css'};
@@ -40,12 +51,13 @@ for(const [path,file] of Object.entries(assets)){
 }
 app.get('/blog/media/:name',async(req,reply)=>{
  const {name}=req.params;
- if(!/^[a-f0-9]{64}\.webp$/.test(name)||!existsSync(media+name))return reply.code(404).send();
+ if(!/^[a-f0-9]{64}\.webp$/.test(name)||!existsSync(media+name)||!lstatSync(media+name).isFile())return reply.code(404).send();
  return reply.type('image/webp').send(readFileSync(media+name))
 });
 let active=0;
-app.addContentTypeParser('application/octet-stream',{parseAs:'buffer',bodyLimit:8388608},(req,body,done)=>done(null,body));
-app.post('/image',async(req,reply)=>{
+app.addContentTypeParser('application/octet-stream',{parseAs:'buffer',bodyLimit:IMAGE_LIMIT},(req,body,done)=>done(null,body));
+app.post('/image',{bodyLimit:IMAGE_LIMIT},async(req,reply)=>{
+ if(!isImageUpload(req.headers['content-type'],req.body))return reply.code(400).send({error:'仅支持 JPG、PNG 或 WebP 二进制图片。'});
  if(active>=3)return reply.code(429).send({error:'请稍后重试'});
  active++;
  try{
@@ -74,12 +86,14 @@ function readTotals(){
  })
 }
 app.post('/api',async(req,reply)=>{
- if(!req.headers['content-type']?.startsWith('application/json') || !req.body?.action)return reply.code(400).send();
+ if(req.headers['content-type']?.split(';')[0].trim().toLowerCase()!=='application/json' || typeof req.body?.action!=='string'){
+  return reply.code(400).send({error:'无效的操作请求。'});
+ }
  if(active>=3)return reply.code(429).send({error:'有操作正在进行，请稍后重试。'});
  active++;
  try{
   const data=await new Promise((resolve,reject)=>{
-   const proc=spawn('/usr/bin/python3',['-I','-X','utf8',base+'bridge.py'],{cwd:base,stdio:['pipe','pipe','ignore'],timeout:110000});
+   const proc=spawn('/usr/bin/python3',['-I','-X','utf8',base+'bridge.py'],{cwd:base,env:{HOME:homedir(),PATH:'/usr/bin:/bin',LANG:'C.UTF-8'},stdio:['pipe','pipe','ignore'],timeout:110000});
    let s='';proc.stdout.setEncoding('utf8');proc.stdout.on('data',chunk=>s+=chunk);
    proc.on('error',reject);proc.stdin.on('error',reject);proc.on('close',code=>{try{if(code)throw Error();resolve(JSON.parse(s))}catch(e){reject(e)}});
    proc.stdin.end(JSON.stringify(req.body));

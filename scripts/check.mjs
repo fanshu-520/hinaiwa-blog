@@ -2,7 +2,7 @@ import {writeFileSync,readFileSync,readdirSync,existsSync,lstatSync} from 'node:
 import assert from 'node:assert/strict';
 import {join,resolve,sep} from 'node:path';
 import {parse} from 'parse5';
-const paths=readdirSync('dist',{recursive:true});
+const paths=readdirSync('dist',{recursive:true}).map(p=>p.replaceAll('\\','/'));
 const used=new Set();
 function check(node,name){
  if(node.tagName){
@@ -31,6 +31,9 @@ for(const f of paths){
  if(f.endsWith('.html'))check(parse(readFileSync(name,'utf8')),name);
 }
 assert(paths.includes('rss.xml')&&paths.includes('index.html')&&paths.includes('ui.js'));
+if(process.argv[2]!=='--studio'){
+ for(const file of paths)if(file.startsWith('media/'))assert(used.has(file),'请先移走未被文章使用的图片。');
+}
 writeFileSync('media-used.json',JSON.stringify([...used]));
 const routes=paths.filter(f=>lstatSync(join('dist',f)).isFile()).map(f=>'/blog/'+f.replaceAll('\\','/').replace(/(^|\/)index\.html$/,'$1')).sort();
 writeFileSync('blog.caddy','@blogfiles path '+routes.join(' ')+'\nfile_server @blogfiles\n');
