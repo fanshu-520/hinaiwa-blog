@@ -53,7 +53,6 @@ h1{font-size:clamp(50px,4.9vw,82px);line-height:1.23;letter-spacing:-.035em}
 h3{font-size:clamp(18px,1.46vw,22px);line-height:1.45;margin:10px 0 8px;letter-spacing:-.025em}
 .detail p{color:#b1b9d1;font-size:14px;line-height:1.85}
 footer{margin-top:80px;padding:30px 0 42px;gap:24px;border-top:1px solid var(--stroke);color:var(--muted);font-size:14px}
-footer span{margin-right:auto}
 dialog{width:min(510px,92%);border:1px solid #ffffff28;background:#171d37;color:inherit;padding:22px;border-radius:22px;margin:15vh auto 0;box-shadow:0 30px 100px #06081e99}
 dialog::backdrop{background:#050819b8;backdrop-filter:blur(10px)}
 input{flex:1;min-width:0;border-radius:8px;padding:8px 12px;background:#090e22}
@@ -164,3 +163,22 @@ footer>.site-stats{flex:1 0 100%;padding-bottom:20px;border-bottom:1px solid var
 .about .method{border-top:1px solid var(--stroke);margin-top:42px;padding-top:4px}
 .about .method p{font-size:15px;color:var(--muted);line-height:1.9;margin:12px 0}
 .about .method h2{font-size:20px;scroll-margin-top:90px}
+/* Site footer */
+.site-colophon{width:100%;display:flex;align-items:center;justify-content:space-between;gap:6px 20px;color:var(--muted);font:400 13px/1.5 system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;letter-spacing:normal;text-shadow:none}
+.copyright{display:flex;align-items:center;justify-content:center;gap:9px;font-size:inherit;text-align:center}
+.copyright img{flex:none;width:24px;height:24px}
+.copyright b{color:var(--ink);font-weight:650;white-space:nowrap}
+.copyright [data-years]{font-variant-numeric:tabular-nums;white-space:nowrap}
+.site-links{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;column-gap:clamp(18px,2vw,30px)}
+.site-links a{display:inline-flex;gap:4px;align-items:center;min-height:36px;color:inherit;margin:0;text-decoration:none;white-space:nowrap;font-weight:500}
+.site-links svg{display:block;width:15px;height:15px;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.8}
+.site-links a:is(:hover,:focus-visible){color:var(--ink);text-decoration:underline;text-underline-offset:4px}
+@media(max-width:760px){
+  .site-colophon{flex-direction:column-reverse;font-size:12px}
+  .site-links{column-gap:clamp(12px,4.5vw,24px)}
+  .copyright{gap:7px}
+  .copyright img{width:22px;height:22px}
+}
+footer .site-colophon{flex:1 0 100%}
+footer.wrap{gap:16px;padding:22px 0 max(26px,env(safe-area-inset-bottom))}
+footer>.site-stats{padding-bottom:18px}

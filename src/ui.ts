@@ -606,3 +606,8 @@ function createWaterfront(ctx: CanvasRenderingContext2D): (t: number, day: boole
 }
 
 export {};
+const years = document.querySelector('[data-years]');
+if (years) {
+  const year = new Intl.DateTimeFormat('en', {year: 'numeric', timeZone: 'Asia/Hong_Kong'}).format(new Date());
+  if (Number(year) > 2026) years.textContent = '2026–' + year;
+}
