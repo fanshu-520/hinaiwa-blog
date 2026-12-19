@@ -611,3 +611,23 @@ if (years) {
   const year = new Intl.DateTimeFormat('en', {year: 'numeric', timeZone: 'Asia/Hong_Kong'}).format(new Date());
   if (Number(year) > 2026) years.textContent = '2026–' + year;
 }
+
+const backTop = document.querySelector('#back-top');
+if (backTop instanceof HTMLButtonElement) {
+  const syncBackTop = () => {
+    const pastIntro = window.scrollY >= Math.min(300, window.innerHeight * .45);
+    const atEnd = window.scrollY > 0 && window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2;
+    const hide = !pastIntro && !atEnd;
+    if (backTop.hidden !== hide) backTop.hidden = hide;
+  };
+  window.addEventListener('scroll', syncBackTop, {passive: true});
+  window.addEventListener('resize', syncBackTop);
+  window.addEventListener('pageshow', syncBackTop);
+  backTop.addEventListener('click', () => {
+    const logo = document.querySelector('header .logo');
+    if (logo instanceof HTMLElement) logo.focus({preventScroll: true});
+    const still = document.documentElement.classList.contains('still') || matchMedia('(prefers-reduced-motion: reduce)').matches;
+    window.scrollTo({top: 0, behavior: still ? 'instant' : 'smooth'});
+  });
+  syncBackTop();
+}

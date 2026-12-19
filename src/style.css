@@ -182,3 +182,26 @@ footer>.site-stats{flex:1 0 100%;padding-bottom:20px;border-bottom:1px solid var
 footer .site-colophon{flex:1 0 100%}
 footer.wrap{gap:16px;padding:22px 0 max(26px,env(safe-area-inset-bottom))}
 footer>.site-stats{padding-bottom:18px}
+
+/* The sticky slot stays in the gap before the footer, clear of its links. */
+.back-top-slot{position:sticky;bottom:max(24px,calc(env(safe-area-inset-bottom) + 12px));z-index:5;display:flex;justify-content:flex-end;align-items:center;height:80px;padding-right:max(clamp(12px,1.8vw,36px),calc(env(safe-area-inset-right) + 8px));pointer-events:none}
+.back-top-slot + footer.wrap{margin-top:0}
+#back-top{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;width:52px;height:56px;border-radius:16px;background:var(--gold);color:var(--bg);box-shadow:0 6px 20px #060e352e,0 1px 4px #060e3526;pointer-events:auto;font-size:12px;line-height:1.2;font-weight:650}
+#back-top svg{width:24px;height:24px;stroke-width:2.25}
+#back-top:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+@media(hover:hover){#back-top:hover{transform:translateY(-3px);filter:brightness(1.08)}}
+#back-top:active{transform:scale(.95)}
+@media(min-width:1100px) and (max-width:1480px){
+  .reading .reading-side{max-height:calc(100svh - 170px)}
+}
+@media(max-width:880px){
+  .story :is(.prose,.related-end .related-list){margin-right:max(0px,calc(56px + env(safe-area-inset-right) - 6vw))}
+  .back-top-slot{height:64px;bottom:max(12px,calc(env(safe-area-inset-bottom) + 6px));padding-right:calc(env(safe-area-inset-right) + 6px)}
+  #back-top{width:44px;height:44px;border-radius:50%}
+  #back-top span{display:none}
+}
+@media(prefers-reduced-motion:no-preference){
+  :root:not(.still) #back-top{animation:back-top-in .22s var(--ease) backwards}
+  @keyframes back-top-in{from{opacity:0;translate:0 8px}}
+}
+@media print{.back-top-slot{display:none}}
