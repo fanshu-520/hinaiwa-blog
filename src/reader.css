@@ -104,3 +104,5 @@
   .reading aside a:focus-visible{outline-offset:-1px}
 }
 @media print{.reading{display:block}.reading aside{display:none}.story.text{width:100%}}
+
+.related-end .related-list img.journal-cover{aspect-ratio:60/31}
