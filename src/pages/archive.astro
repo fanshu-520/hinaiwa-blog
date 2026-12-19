@@ -2,10 +2,63 @@
 import Layout from '../Layout.astro';
 import PostInfo from '../PostInfo.astro';
 import {posts} from '../data';
+
+type ArchivePost = typeof posts[number] & {art?: unknown; thumb?: string};
+const categories = new Map<string, {count: number; tone: string}>();
+const byYear = new Map<string, ArchivePost[]>();
+for (const post of posts) {
+  const group = categories.get(post.category) ?? {count: 0, tone: post.cover};
+  group.count++;
+  categories.set(post.category, group);
+  const year = post.date.slice(0, 4);
+  if (!byYear.has(year)) byYear.set(year, []);
+  byYear.get(year)!.push(post);
+}
+const filters = [
+  {value: '', tone: 'all', count: posts.length},
+  ...Array.from(categories, ([value, stats]) => ({value, ...stats})),
+];
 ---
-<Layout title="文章归档" tab="归档"><section class="text"><h1>文章归档</h1>
-{[...new Set(posts.map(p=>p.date.slice(0,4)))].map(year=><section><h2>{year}</h2>
-{posts.filter(p=>p.date.startsWith(year)).map(p=><a class="entry" href={p.href}>
-<time datetime={p.date}>{p.date.slice(5)}</time><b>{p.title}</b><small>{p.category}</small>
-<PostInfo post={p}/>
-</a>)}</section>)}</section></Layout>
+<Layout title="文章归档" tab="归档">
+  <section class="text archive" id="archive">
+    <h1>文章归档</h1>
+    <div class="archive-bar" hidden>
+      <div class="archive-rail">
+        <div class="archive-tabs" role="group" aria-label="按分类筛选文章">
+          <span class="archive-slider" data-tone="all" aria-hidden="true"></span>
+          {filters.map(({value, tone, count}) => (
+            <button type="button" data-filter={value} data-tone={tone} aria-controls="archive-list"
+              aria-pressed={value === '' ? 'true' : 'false'} aria-label={(value || '全部') + '，' + count + ' 篇'}>
+              {value || '全部'}<span>{count}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+      <span class="archive-status" role="status" aria-atomic="true"></span>
+    </div>
+    <div id="archive-list">
+      {Array.from(byYear, ([year, items]) => (
+        <section class="archive-year">
+          <h2>{year}<span>{items.length} 篇</span></h2>
+          {items.map(p => (
+            <div class="archive-item" data-category={p.category}>
+              <a class="entry archive-link" href={p.href}>
+                {p.art && p.thumb && /^\/blog\/media\/[a-f0-9]{64}\.webp$/.test(p.thumb) &&
+                  <img class="archive-art" src={p.thumb} alt="" width="600" height="310" loading="lazy" decoding="async"/>}
+                <span class="archive-description">
+                  <time datetime={p.date}>{p.date.slice(5)}</time>
+                  <b>{p.title}</b>
+                  <PostInfo post={p}/>
+                </span>
+              </a>
+              <button type="button" class="archive-tag" data-tone={categories.get(p.category)!.tone}
+                aria-controls="archive-list" aria-pressed="false" aria-label={'筛选' + p.category + '文章'} disabled>
+                {p.category}
+              </button>
+            </div>
+          ))}
+        </section>
+      ))}
+    </div>
+  </section>
+</Layout>

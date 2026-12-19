@@ -64,6 +64,121 @@ function orderRelated(totals:Record<string,unknown>){
     list.replaceChildren(...ranked);
   }
 }
+
+type HomePost = {slug:string; date:string; category:string; ai:boolean};
+type Totals = Record<string,unknown>;
+type PlaySnapshot = {plays?: Totals; rounded?: string[]; asOf?:string; asOfByPost?: Record<string,string>};
+
+function homeMetric(value:unknown){
+  return typeof value==='number' && Number.isSafeInteger(value) && value>=0 ? value : undefined;
+}
+
+// Compare unlike metrics on separate scales, using only published cards. Missing
+// counts cannot earn points. Reweight globally if the site lacks a whole metric.
+function rankHome(posts:HomePost[],reads:Totals,plays:Totals={},now=Date.now()):string[]{
+  const day=86400000, today=Math.floor((now+8*3600000)/day);
+  let maxReads=0,maxPlays=0;
+  const seen=new Set<string>();
+  const candidates=posts.flatMap(({slug,date,category,ai})=>{
+    if(!slug||seen.has(slug))return [];
+    seen.add(slug);
+    const r=Math.log1p(homeMetric(reads[slug])??0);
+    const p=Math.log1p(homeMetric(plays[slug])??0);
+    if(!r&&!p)return [];
+    maxReads=Math.max(maxReads,r);
+    maxPlays=Math.max(maxPlays,p);
+    const stamp=Date.parse(date+'T00:00:00Z');
+    const valid=Number.isFinite(stamp)&&new Date(stamp).toISOString().slice(0,10)===date;
+    const published=valid?Math.min(today,stamp/day):-Infinity;
+    const freshness=2**(-(today-published)/90);
+    return [{slug,category,ai,r,p,published,freshness}];
+  });
+  const weight=(maxReads?55:0)+(maxPlays?30:0)+15;
+  const pool=candidates.map(item=>({
+    ...item, score:(55*item.r/(maxReads||1)+30*item.p/(maxPlays||1)+15*item.freshness)/weight
+  }));
+  const selected:string[]=[], groups=new Map<string,number>();
+  let includedAI=false;
+  for(let n=0;n<3;n++){
+    let winner:typeof pool[number]|undefined, best=-1;
+    for(const post of pool){
+      if(selected.includes(post.slug)||(includedAI&&post.ai))continue;
+      const score=post.score*.92**(groups.get(post.category)??0);
+      if(!winner||score>best||(score===best&&(post.published>winner.published||
+        (post.published===winner.published&&post.slug<winner.slug)))){
+        winner=post;
+        best=score;
+      }
+    }
+    if(!winner)break;
+    selected.push(winner.slug);
+    groups.set(winner.category,(groups.get(winner.category)??0)+1);
+    includedAI ||= winner.ai;
+  }
+  return selected;
+}
+
+function setFeatured(section:HTMLElement,items:HTMLAnchorElement[]){
+  section.querySelector<HTMLElement>('.featured-list')!.replaceChildren(...items);
+  section.hidden=!items.length;
+  section.removeAttribute('aria-busy');
+}
+
+function showFeatured(totals:Totals,snapshot:PlaySnapshot){
+  const section=document.querySelector<HTMLElement>('.featured');
+  if(!section||section.matches(':focus-within'))return;
+  const cards=new Map<string,HTMLAnchorElement>();
+  const posts:HomePost[]=[];
+  for(const card of document.querySelectorAll<HTMLAnchorElement>('#articles .grid > a.card')){
+    const slug=card.querySelector<HTMLElement>('[data-reads]')?.dataset.reads;
+    if(!slug||cards.has(slug)||card.getAttribute('href')!=='/blog/'+slug+'/')continue;
+    cards.set(slug,card);
+    posts.push({slug,date:card.querySelector<HTMLTimeElement>('.meta time')?.dateTime??'',
+      category:card.dataset.group??'',ai:!!card.querySelector('.ai-label')});
+  }
+  const plays=snapshot.plays??{};
+  const picks=rankHome(posts,totals,plays);
+  const format=new Intl.NumberFormat('zh-CN');
+  const items=picks.map(slug=>{
+    const source=cards.get(slug)!;
+    const link=document.createElement('a');
+    link.href=source.href;
+    const cover=source.querySelector<HTMLImageElement>('.picture img');
+    if(cover){
+      const img=cover.cloneNode(false) as HTMLImageElement;
+      img.loading='eager';
+      link.append(img);
+    }
+    const text=document.createElement('span');
+    text.className='featured-text';
+    const kind=document.createElement('span');
+    const category=source.querySelector('.meta strong'), ai=source.querySelector('.ai-label');
+    if(category)kind.append(category.cloneNode(true));
+    if(ai)kind.append(ai.cloneNode(true));
+    const title=document.createElement('strong');
+    title.textContent=source.querySelector('h3')!.textContent;
+    const stats=document.createElement('span');
+    stats.className='featured-stats';
+    const add=(label:string)=>{
+      const value=document.createElement('span');
+      value.textContent=label;
+      stats.append(value);
+    };
+    const count=homeMetric(totals[slug]), views=homeMetric(plays[slug]);
+    if(count!==undefined)add('阅读 '+format.format(count));
+    if(views!==undefined){
+      const rounded=Array.isArray(snapshot.rounded)&&snapshot.rounded.includes(slug);
+      add('抖音播放 '+(rounded?'约 ':'')+format.format(views));
+      const date=snapshot.asOfByPost?.[slug]??snapshot.asOf;
+      if(date)stats.title='抖音数据截至 '+date;
+    }
+    text.append(kind,title,stats);
+    link.append(text);
+    return link;
+  });
+  setFeatured(section,items);
+}
+
 function showSite(site:Record<string,number|string>){
  const panel=document.querySelector<HTMLElement>('.site-stats');
  if(!panel||!site||!['online','today','measured','total','estimate','initialReads','initialPlays'].every(k=>Number.isSafeInteger(site[k])&&Number(site[k])>=0))return;
@@ -98,7 +213,8 @@ function showReads(nodes:HTMLElement[]){
    if(current!==sequence||!data||typeof data!=='object')return;
    if(pulse){showSite(data);return}
    showSite(data.site);
-   const totals=typeof data.reads==='object'?data.reads:data;
+   const totals=data.reads&&typeof data.reads==='object'?data.reads:data;
+   if(!slug)showFeatured(totals,data);
    if(slug&&!ranked){
     orderRelated(totals);
     ranked=true
@@ -115,11 +231,17 @@ function showReads(nodes:HTMLElement[]){
     split.textContent=both?'博客 '+number+' · 抖音 '+approx+format.format(plays):'';
     node.querySelector('span')!.textContent=label;
     node.setAttribute('aria-label',both?label+'，'+split.textContent:label);
-    node.title=both?split.textContent+'（'+data.asOf+' 快照）':label+' · 每篇每天去重，详见「关于」';
+    node.title=both?split.textContent+'（抖音数据截至 '+(data.asOfByPost?.[key]??data.asOf)+'）':label+' · 每篇每天去重，详见「关于」';
     node.hidden=false
    }
   }catch{
    if(current===sequence)el('.site-stats').hidden=true
+  }finally{
+   // Settle a failed first visit without clearing valid picks on later failures.
+   if(!slug&&!pulse&&current===sequence){
+    const pending=document.querySelector<HTMLElement>('.featured[aria-busy="true"]');
+    if(pending)setFeatured(pending,[]);
+   }
   }
  }
  function stop(){clearTimeout(timer);clearInterval(heartbeat)}
@@ -631,3 +753,94 @@ if (backTop instanceof HTMLButtonElement) {
   });
   syncBackTop();
 }
+
+// Archive tabs
+function setupArchive(archive: HTMLElement) {
+  const bar = archive.querySelector<HTMLElement>('.archive-bar')!;
+  const tabs = bar.querySelector<HTMLElement>('.archive-tabs')!;
+  const slider = tabs.querySelector<HTMLElement>('.archive-slider')!;
+  const status = bar.querySelector<HTMLElement>('.archive-status')!;
+  const buttons = [...tabs.querySelectorAll<HTMLButtonElement>('button[data-filter]')];
+  const list = archive.querySelector<HTMLElement>('#archive-list')!;
+  const sections = [...list.querySelectorAll<HTMLElement>('.archive-year')].map(year => ({
+    year, count: year.querySelector<HTMLElement>('h2 span')!,
+    rows: [...year.querySelectorAll<HTMLElement>('.archive-item')].map(item => ({
+      item, tag: item.querySelector<HTMLButtonElement>('.archive-tag')!,
+      category: item.dataset.category!
+    }))
+  }));
+  let selected = buttons[0];
+
+  function positionSlider() {
+    slider.style.width = selected.offsetWidth + 'px';
+    slider.style.transform = 'translateX(' + selected.offsetLeft + 'px)';
+    slider.dataset.tone = selected.dataset.tone;
+  }
+  function filter(button: HTMLButtonElement, anchor?: HTMLElement) {
+    const filterBy = button.dataset.filter!;
+    const changed = selected !== button;
+    list.classList.remove('archive-in');
+    const oldTop = anchor?.getBoundingClientRect().top;
+    selected = button;
+    tabs.dataset.moving = '';
+    for (const tab of buttons) tab.setAttribute('aria-pressed', String(tab === button));
+    let total = 0;
+    for (const {year, rows, count} of sections) {
+      let visible = 0;
+      for (const {item, tag, category} of rows) {
+        const active = category === filterBy;
+        item.hidden = Boolean(filterBy) && !active;
+        if (!item.hidden) visible++;
+        tag.setAttribute('aria-pressed', String(active));
+        tag.title = active ? '再点一次显示全部文章' : '只看' + category + '文章';
+      }
+      year.hidden = visible === 0;
+      count.textContent = visible + ' 篇';
+      total += visible;
+    }
+    status.textContent = (filterBy || '全部') + '，共 ' + total + ' 篇文章';
+    positionSlider();
+
+    // A row tag keeps the reader on that article. A sticky-bar selection starts
+    // at the newest result, without moving the page if the title is still visible.
+    if (anchor && oldTop !== undefined) {
+      const adjustment = anchor.getBoundingClientRect().top - oldTop;
+      if (Math.abs(adjustment) > .5) window.scrollBy({top: adjustment, behavior: 'instant'});
+    } else if (list.getBoundingClientRect().top < bar.getBoundingClientRect().bottom - 1) {
+      list.scrollIntoView({block: 'start', behavior: 'instant'});
+    }
+    if (changed) list.classList.add('archive-in');
+  }
+  for (const [index, button] of buttons.entries()) {
+    button.addEventListener('click', () => filter(button));
+    button.addEventListener('keydown', event => {
+      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      const size = buttons.length;
+      const next = event.key === 'Home' ? 0 : event.key === 'End' ? size - 1 :
+        event.key === 'ArrowRight' ? (index + 1) % size :
+        event.key === 'ArrowLeft' ? (index - 1 + size) % size : -1;
+      if (next < 0) return;
+      event.preventDefault();
+      buttons[next].focus({preventScroll:true});
+      buttons[next].scrollIntoView({block:'nearest', inline:'nearest', behavior:'instant'});
+      filter(buttons[next]);
+    });
+  }
+  for (const {rows} of sections) {
+    for (const {item, tag, category} of rows) {
+      const target = buttons.find(b => b.dataset.filter === category);
+      if (!target) continue;
+      tag.disabled = false;
+      tag.title = '只看' + category + '文章';
+      tag.addEventListener('click', () => filter(target === selected ? buttons[0] : target, item));
+    }
+  }
+  bar.hidden = false;
+  positionSlider();
+  if (typeof ResizeObserver === 'function') {
+    const observer = new ResizeObserver(positionSlider);
+    for (const button of buttons) observer.observe(button);
+  } else window.addEventListener('resize', positionSlider);
+}
+const archiveRoot = document.querySelector<HTMLElement>('#archive');
+if (archiveRoot) setupArchive(archiveRoot);

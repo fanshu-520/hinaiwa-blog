@@ -15,6 +15,10 @@ import {posts,groups} from '../data';
 </div>
 <div class="wrap cinema"><button id="motion" aria-label="暂停动效" title="暂停动效" hidden><svg viewBox="0 0 24 24"><path class="pause" d="M8 6v12m8-12v12"/><path class="play" d="M8 5v14l11-7z"/></svg></button></div>
 </section>
+<section class="wrap featured" aria-labelledby="featured-title" aria-busy="true">
+<div class="featured-heading"><h2 id="featured-title">推荐阅读</h2><span>综合阅读、播放与发布时间</span></div>
+<div class="featured-list">{posts.slice(0,3).map(()=><span aria-hidden="true"></span>)}</div>
+</section>
 <section id="articles" class="wrap">
 <div class="heading"><h2>最新文章</h2><div class="filters" role="group" aria-label="按分类筛选" hidden>{['全部',...groups].map((g,i)=><button aria-pressed={i===0?'true':'false'}>{g}</button>)}</div></div>
 <div class="grid">{posts.map(p=><a class="card" href={p.href} data-group={p.category}>

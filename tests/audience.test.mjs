@@ -5,7 +5,106 @@ import {runInNewContext} from 'node:vm';
 
 const js=readFileSync(new URL('../public/ui.js', import.meta.url),'utf8');
 const source=js.match(/^function showReads\([\s\S]*?^}/m)[0];
+const featuredSource=js.slice(js.indexOf('function homeMetric('),js.indexOf('function showSite('));
+const {rankHome}=runInNewContext(featuredSource+'\n({rankHome})');
+const post=(slug,category='旅行',date='2026-12-20',ai=false)=>({slug,category,date,ai});
+const hkMidnight=Date.parse('2026-12-19T16:00:00Z');
+const rank=(posts,reads,plays={})=>[...rankHome(posts,reads,plays,hkMidnight)];
+
+test('home separates read and play scales, ignores non-posts and invalid or absent engagement',()=>{
+ const posts=[post('read'),post('mixed','技术'),post('video','生活'),post('empty')];
+ const reads={read:100,mixed:25,empty:0};
+ assert.deepEqual(rank(posts,reads),['read','mixed']);
+ const plays={mixed:10_000,video:1_000_000};
+ assert.deepEqual(rank(posts,reads,plays),['mixed','read','video']);
+ assert.deepEqual(rank(posts,{...reads,unpublished:1e15},plays),['mixed','read','video']);
+ assert.deepEqual(rank(posts,{},plays),['video','mixed']);
+ assert.deepEqual(rank(posts,{read:-3,mixed:1.5,video:'5',empty:0},{read:NaN,video:Infinity}),[]);
+});
+
+test('home favours timely and varied choices, keeps stable ties and caps AI at one',()=>{
+ const featured=[post('hot'),post('other'),post('new','生活'),post('older','生活','2026-09-21')];
+ const totals={hot:100,other:92,new:80,older:80};
+ assert.deepEqual(rank(featured,totals),['hot','new','other']);
+ assert.deepEqual(rank(featured.reverse(),totals),['hot','new','other']);
+ const ai=slug=>post(slug,'技术','2026-12-20',true);
+ assert.deepEqual(rank([ai('b'),ai('a'),post('c'),post('c')],{a:10,b:10,c:2}),['a','c']);
+ assert.deepEqual(rank([post('x','生活','2026-02-30'),post('y','生活','2026-12-01')],{x:2,y:2}),['y','x']);
+});
+
+function homeFixture(){
+ class Node {
+  children=[];
+  append(...children){this.children.push(...children)}
+  replaceChildren(...items){this.children=items}
+ }
+ const section=new Node(),list=new Node();
+ section.busy=true;
+ section.hidden=false;
+ list.append('loading','loading','loading');
+ section.removeAttribute=name=>{if(name==='aria-busy')section.busy=false};
+ section.matches=()=>false;
+ section.querySelector=()=>list;
+ const cards=['one','two','absent'].map(slug=>({
+  dataset:{group:'技术'}, href:'/blog/'+slug+'/', getAttribute(){return this.href},
+  querySelector(selector){
+   if(selector==='[data-reads]')return {dataset:{reads:slug}};
+   if(selector==='.meta time')return {dateTime:'2026-12-19'};
+   if(selector==='h3')return {textContent:slug};
+   return null;
+  }
+ }));
+ const document={querySelector:q=>q==='.featured'||(section.busy&&q==='.featured[aria-busy="true"]')?section:null,
+  querySelectorAll:()=>cards,createElement:()=>new Node()};
+ return {section,list,document};
+}
+test('home reuses article links, keeps separate snapshot labels and hides unavailable counters',()=>{
+ const {section,list,document}=homeFixture();
+ const show=runInNewContext(featuredSource+'\nshowFeatured',{document});
+ show({one:21,two:4},{plays:{one:4321},rounded:['one'],asOf:'2026-12-01',asOfByPost:{one:'2026-12-18'}});
+ assert.equal(section.hidden,false);
+ assert.equal(section.busy,false);
+ assert.deepEqual(list.children.map(a=>a.href),['/blog/one/','/blog/two/']);
+ const [first,second]=list.children.map(a=>a.children[0].children.at(-1));
+ assert.deepEqual(first.children.map(n=>n.textContent),['阅读 21','抖音播放 约 4,321']);
+ assert.equal(first.title,'抖音数据截至 2026-12-18');
+ assert.deepEqual(second.children.map(n=>n.textContent),['阅读 4']);
+ section.matches=q=>q===':focus-within';
+ const focused=list.children[0];
+ show({two:7},{});
+ assert.equal(list.children[0],focused);
+ section.matches=()=>false;
+ show({},{});assert.equal(section.hidden,true);assert.equal(list.children.length,0);
+});
 const flush=()=>new Promise(r=>setImmediate(r));
+test('initial error or empty home stats settle once, later visits recover without reloading placeholders',async()=>{
+ for(const initial of [null,{reads:{one:0},plays:{two:0}},new Error('offline')]){
+  const {section,list,document}=homeFixture(),events={},panel={hidden:true};
+  const listen=(key,fn)=>{events[key]=fn};
+  Object.assign(document,{visibilityState:'visible',addEventListener:listen});
+  let response=initial;
+  const context={document,AbortSignal,addEventListener:listen,el:()=>panel,
+   showSite(){panel.hidden=false},window:{setInterval(){}},clearInterval(){},clearTimeout(){},
+   fetch:async()=>{
+    if(response instanceof Error)throw response;
+    return {ok:true,json:async()=>response};
+   }};
+  runInNewContext(featuredSource+'\n'+source,context);
+  context.showReads([]);
+  assert.equal(section.busy,true);assert.equal(list.children.length,3);
+  await flush();
+  assert.equal(section.hidden,true);assert.equal(section.busy,false);
+  assert.equal(list.children.length,0);
+  response={reads:{one:22}};events.visibilitychange();
+  assert.equal(section.hidden,true);assert.equal(section.busy,false);
+  await flush();
+  assert.equal(section.hidden,false);assert.equal(section.busy,false);
+  const link=list.children[0];
+  assert.equal(link.href,'/blog/one/');
+  response=new Error('offline');events.visibilitychange();await flush();
+  assert.equal(section.hidden,false);assert.equal(list.children[0],link);
+ }
+});
 test('foreground visits, compact heartbeats and plays stay separate from reading and ranking',async()=>{
  const events={},requests=[],stats={},label={},split={},panel={hidden:true};
  const node={dataset:{detail:'yes',reads:'one'},querySelector:s=>s==='small'?split:label,setAttribute(){}};
