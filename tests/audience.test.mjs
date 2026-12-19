@@ -40,3 +40,19 @@ test('foreground visits, compact heartbeats and plays stay separate from reading
  assert.deepEqual(requests,[['visit',undefined],['visit',undefined],['visit','one'],['pulse',undefined]]);
  events.pagehide();assert.equal(pulse,null)
 });
+
+test('blog and studio explain the daily IP rule and the historical baseline',()=>{
+ const studio=readFileSync(new URL('../admin/web/app.js', import.meta.url),'utf8');
+ for(const code of [js,studio]){
+  const total={dataset:{stat:'total'}},detail={},badge={};
+  const panel={hidden:true,querySelectorAll:()=>[total],querySelector:s=>s==='[data-estimated]'?badge:detail};
+  const context={document:{querySelector:()=>panel}};
+  runInNewContext(code.match(/^function showSite\([\s\S]*?^}/m)[0],context);
+  context.showSite({online:2,today:1,measured:5,total:19,estimate:14,initialReads:6,initialPlays:15,start:'2026-01-01'});
+  assert.equal(panel.hidden,false);
+  assert.equal(total.textContent,'约 19');
+  assert.equal(badge.hidden,false);
+  assert.match(detail.textContent,/抖音播放 15 ÷ 2（四舍五入）\+ 博客阅读 6/);
+  assert.match(detail.textContent,/按香港时间，同一 IP 每天全站只计一次/);
+ }
+});

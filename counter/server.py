@@ -159,24 +159,30 @@ class Counter:
         address, family = identity
         if not self.allowed(address, b"site"):
             return
+        # Presence keeps the browser-level identity used by the old daily counter.
         message = b"site\0" + address.hex().encode("ascii") + b"\0" + family
-        token = hmac.digest(self.secret, message, "sha256")
+        presence = hmac.digest(self.secret, message, "sha256")
         self.expire()
-        if token not in self.active:
+        if presence not in self.active:
+            # Only the canonical IP participates in daily and cumulative visits.
+            token = hmac.digest(self.secret, b"daily-ip\0" + address, "sha256")
             with self.db:
+                # Adopt an existing same-day visit on upgrade without counting it twice.
+                self.db.execute("UPDATE OR IGNORE site_seen SET token=? WHERE token=?", (token, presence))
                 fresh = self.db.execute("INSERT OR IGNORE INTO site_seen VALUES(?)", (token,)).rowcount
                 if fresh and not self.db.execute("UPDATE site SET measured=measured+1 WHERE id=1").rowcount:
                     raise RuntimeError("Site counter not initialized")
             self.unique += fresh
-        self.active[token] = time.monotonic()
-        self.active.move_to_end(token)
+        self.active[presence] = time.monotonic()
+        self.active.move_to_end(presence)
 
     def stats(self):
         self.rotate()
         self.expire()
         measured, start, reads, plays = self.db.execute(
             "SELECT measured,start,initial_reads,initial_plays FROM site WHERE id=1").fetchone()
-        estimate = (reads + plays + 1) // 2 if plays else 0
+        # Only off-site plays are estimated. Keep every historical article read.
+        estimate = reads + (plays + 1) // 2
         return dict(online=len(self.active), today=self.unique, measured=measured, start=start,
                     initialReads=reads, initialPlays=plays, estimate=estimate, total=estimate + measured)
 

@@ -198,6 +198,84 @@ class Checks(unittest.TestCase):
         self.assertEqual(c.stats()["total"], 53)
         self.assertEqual(c.stats()["measured"], 2)
 
+    def test_only_plays_are_halved(self):
+        c = self.counter
+        for i in range(6):
+            c.record("one", (bytes([i]), b"other"))
+        c.plays = {"one": 15, "draft": 100}
+        c.begin({"one"})
+        self.assertEqual(c.stats()["initialReads"], 6)
+        self.assertEqual(c.stats()["estimate"], 14)
+        c.plays["one"] = 300
+        c.begin({"one"})
+        self.assertEqual(c.stats()["total"], 14)
+        who = (b"abcd", b"other")
+        c.visit(who)
+        c.visit(who)
+        c.record("one", who)
+        c.record("two", who)
+        self.assertEqual(c.stats()["measured"], 1)
+        self.assertEqual(c.stats()["total"], 15)
+
+    def test_reads_without_a_play_snapshot(self):
+        c = self.counter
+        c.record("one", (b"abcd", b"other"))
+        c.begin({"one"})
+        self.assertEqual(c.stats()["total"], 1)
+
+    def test_daily_ip_across_clients_and_pages(self):
+        self.start()
+        def visit(i):
+            ua = self.firefox if i % 2 else "Mozilla/5.0 (Android) Chrome/136.0"
+            ip = self.ip if i % 3 else "::ffff:" + self.ip
+            return self.call(**{"X-Naiwa-Stats": "pulse", "CF-Connecting-IP": ip, "User-Agent": ua})
+        with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
+            for s in pool.map(visit, range(24)):
+                self.assertEqual((s["today"], s["measured"], s["total"]), (1, 1, 51))
+        for slug, ua in [("one", self.firefox), ("two", self.firefox), ("one", "Safari/600")]:
+            result = self.call(slug, **{"X-Naiwa-Stats": "visit", "User-Agent": ua})
+            self.assertEqual(result["site"]["measured"], 1)
+        self.assertEqual(result["reads"], {"one": 2, "two": 1})
+        self.assertEqual(result["site"]["online"], 3)
+        for ip, expected in [("2001:db8::1", 2), ("2001:0db8:0::1", 2), ("2001:db8::2", 3)]:
+            s = self.call(**{"X-Naiwa-Stats": "pulse", "CF-Connecting-IP": ip})
+            self.assertEqual((s["today"], s["measured"], s["total"]), (expected, expected, 50 + expected))
+
+    def test_daily_ip_survives_restart_and_resets_at_midnight(self):
+        c = self.counter
+        c.begin({"one"})
+        c.visit((b"abcd", b"firefox135/linux"))
+        c.db.close()
+        c = Counter(self.path, lambda: self.day)
+        self.addCleanup(c.db.close)
+        c.visit((b"abcd", b"chromium136/android"))
+        self.assertEqual(c.stats()["today"], 1)
+        self.assertEqual(c.stats()["total"], 1)
+        self.day = "2026-01-02"
+        c.visit((b"abcd", b"chromium136/android"))
+        c.visit((b"abcd", b"firefox135/linux"))
+        self.assertEqual(c.stats()["today"], 1)
+        self.assertEqual(c.stats()["total"], 2)
+
+    def test_adopt_same_day_visit_on_upgrade(self):
+        import hmac
+        c = self.counter
+        c.begin({"one"})
+        old = hmac.digest(c.secret, b"site\0" + b"61626364\0firefox135/linux", "sha256")
+        with c.db:
+            c.db.execute("INSERT INTO site_seen VALUES(?)", (old,))
+            c.db.execute("UPDATE site SET measured=10 WHERE id=1")
+        c.db.close()
+        c = Counter(self.path, lambda: self.day)
+        self.addCleanup(c.db.close)
+        c.visit((b"abcd", b"firefox135/linux"))
+        c.visit((b"abcd", b"chromium136/android"))
+        self.assertEqual(c.stats()["today"], 1)
+        self.assertEqual(c.stats()["measured"], 10)
+        self.assertEqual(c.db.execute("SELECT COUNT(*) FROM site_seen").fetchone(), (1,))
+        c.visit((b"efgh", b"firefox135/linux"))
+        self.assertEqual(c.stats()["measured"], 11)
+
     def test_site_rollback(self):
         import sqlite3
         c = self.counter

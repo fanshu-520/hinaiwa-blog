@@ -73,8 +73,8 @@ function showSite(site:Record<string,number|string>){
   node.textContent=(key==='total'&&site.estimate?'约 ':'')+n(site[key]);
  }
  panel.querySelector<HTMLElement>('[data-estimated]')!.hidden=!site.estimate;
- const history=site.estimate?'历史估算 '+n(site.estimate)+' 人次 = （抖音播放 '+n(site.initialPlays)+' + 博客阅读 '+n(site.initialReads)+'）÷ 2，按每人次看两篇、四舍五入估算，含站外观看。':'';
- panel.querySelector('[data-breakdown]')!.textContent=history+'自 '+site.start+' 起，博客实测累计 '+n(site.measured)+' 人次。按香港时间每天全站去重，在线为近 2 分钟前台访客。';
+ const history=site.estimate?'历史基数约 '+n(site.estimate)+' 人次。抖音播放 '+n(site.initialPlays)+' ÷ 2（四舍五入）+ 博客阅读 '+n(site.initialReads)+'。':'';
+ panel.querySelector('[data-breakdown]')!.textContent=history+'自 '+site.start+' 起，本站累计新增 '+n(site.measured)+' 人次。按香港时间，同一 IP 每天全站只计一次。在线人数统计近 2 分钟的前台访客。';
  panel.hidden=false
 }
 
