@@ -24,6 +24,7 @@ jobs:
           package-manager-cache: false
       - run: npm ci --ignore-scripts
       - run: npm test && python3 -B admin/test_validation.py
+      - run: python3 -B counter/test.py -v
       - run: npm run build && npm run studio
       - name: Verify editor in an isolated temporary store
         run: |

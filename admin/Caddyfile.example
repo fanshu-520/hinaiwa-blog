@@ -2,13 +2,19 @@
   admin off
   persist_config off
   auto_https off
+  log default {
+    format filter {
+      wrap json
+      request delete
+      headers delete
+    }
+  }
 }
 http://:8080 {
   bind 127.0.0.1
   root * /srv/navigation/current
   header {
     -Server
-    Content-Security-Policy "default-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'; script-src 'self'; script-src-attr 'none'; style-src 'self'; img-src 'self'; connect-src 'none'; font-src 'none'; frame-src 'none'; frame-ancestors 'none'; worker-src 'none'; require-trusted-types-for 'script'; trusted-types 'none'; upgrade-insecure-requests"
     Strict-Transport-Security "max-age=31536000"
     X-Content-Type-Options "nosniff"
     X-Frame-Options "DENY"
@@ -18,6 +24,11 @@ http://:8080 {
     Cross-Origin-Resource-Policy "same-origin"
     X-Permitted-Cross-Domain-Policies "none"
   }
+  @metrics path /blog/reads
+  @blogContent path /blog/*
+  @outside not path /blog/*
+  header @outside Content-Security-Policy "default-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'; script-src 'self'; script-src-attr 'none'; style-src 'self'; img-src 'self'; connect-src 'none'; font-src 'none'; frame-src 'none'; frame-ancestors 'none'; worker-src 'none'; require-trusted-types-for 'script'; trusted-types 'none'; upgrade-insecure-requests"
+  header @blogContent Content-Security-Policy "default-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'; script-src 'self'; script-src-attr 'none'; style-src 'self'; img-src 'self'; connect-src 'self'; font-src 'none'; frame-src 'none'; frame-ancestors 'none'; worker-src 'none'; require-trusted-types-for 'script'; trusted-types 'none'; upgrade-insecure-requests"
   @www host www.example.org
   @main host example.org
   @write not method GET HEAD
@@ -34,6 +45,20 @@ http://:8080 {
       header @pages Cache-Control "public, max-age=0, must-revalidate, no-transform"
       header @art Cache-Control "public, max-age=86400"
       encode zstd gzip
+      route @metrics {
+        header >Cache-Control "private, no-store"
+        header >CDN-Cache-Control "no-store"
+        reverse_proxy unix//run/naiwa-count/reads.sock {
+          header_up -Cookie
+          header_up -Authorization
+          header_up -Referer
+          transport http {
+            dial_timeout 1s
+            response_header_timeout 2s
+            keepalive off
+          }
+        }
+      }
       file_server @files
       route @journal {
         root * /srv/journal/current/public

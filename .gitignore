@@ -38,6 +38,8 @@ __pycache__/
 *.tar.gz
 *.sqlite*
 *.db
+*.db-*
+*.sock
 *.p12
 *.pfx
 *.kdbx

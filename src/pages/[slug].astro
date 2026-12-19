@@ -1,5 +1,6 @@
 ---
 import Layout from '../Layout.astro';
+import Reads from '../Reads.astro';
 import {posts} from '../data';
 export function getStaticPaths(){return posts.map((p,i)=>({params:{slug:p.slug},props:{p,next:posts[(i+1)%posts.length]}}))}
 const {p,next}=Astro.props;
@@ -10,7 +11,7 @@ const {p,next}=Astro.props;
 <article class="text">
 <a class="back" href="/blog/#articles">← 全部文章</a>
 <h1>{p.title}</h1>
-<div class="meta"><strong class={p.cover}>{p.category}</strong><time>{p.date}</time><span>{p.minutes} 分钟阅读</span></div>
+<div class="meta"><strong class={p.cover}>{p.category}</strong><time>{p.date}</time><span>{p.minutes} 分钟阅读</span><Reads slug={p.slug} detail/></div>
 <img class="banner" src={'/blog/'+p.cover+'.png'} alt="" width="240" height="124"/>
 <div class="prose" set:html={p.html}></div>
 {next!==p&&<a class="next" href={next.href}><small>接着读</small>{next.title} →</a>}

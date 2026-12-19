@@ -1,4 +1,5 @@
 import Fastify from 'fastify';
+import {get as httpGet} from 'node:http';
 import {readFileSync,existsSync,mkdirSync,writeFileSync,lstatSync,chmodSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {spawn} from 'node:child_process';
@@ -69,6 +70,21 @@ app.post('/image',{bodyLimit:IMAGE_LIMIT},async(req,reply)=>{
   return {src:'/blog/media/'+file}
  }catch{return reply.code(400).send({error:'请上传 8 MB、3200 万像素以内的静态 JPG、PNG 或 WebP 图片。'})}finally{active--}
 });
+// A fixed read-only request. No browser headers or session tokens are forwarded.
+function readTotals(){
+ return new Promise(resolve=>{
+  const req=httpGet({socketPath:'/run/naiwa-count/reads.sock',path:'/blog/reads',
+   agent:false,signal:AbortSignal.timeout(500)},res=>{
+   let body='';res.setEncoding('utf8');
+   res.on('error',()=>resolve(null));
+   res.on('data',chunk=>{body+=chunk;if(body.length>262144)res.destroy(new Error('oversize'))});
+   res.on('end',()=>{
+    try{resolve(res.statusCode===200?JSON.parse(body):null)}catch{resolve(null)}
+   })
+  });
+  req.on('error',()=>resolve(null))
+ })
+}
 app.post('/api',async(req,reply)=>{
  if(req.headers['content-type']?.split(';')[0].trim().toLowerCase()!=='application/json' || typeof req.body?.action!=='string'){
   return reply.code(400).send({error:'无效的操作请求。'});
@@ -82,6 +98,13 @@ app.post('/api',async(req,reply)=>{
    proc.on('error',reject);proc.stdin.on('error',reject);proc.on('close',code=>{try{if(code)throw Error();resolve(JSON.parse(s))}catch(e){reject(e)}});
    proc.stdin.end(JSON.stringify(req.body));
   });
+  if(req.body.action==='list'&&Array.isArray(data.docs)){
+   const totals=await readTotals();
+   for(const d of data.docs){
+    const count=totals?.[d.id];
+    if(d.state!=='trash'&&Number.isSafeInteger(count)&&count>=0)d.reads=count
+   }
+  }
   return reply.code(data.error?409:200).send(data)
  }finally{active--}
 });

@@ -107,5 +107,47 @@ for(const button of document.querySelectorAll<HTMLButtonElement>('.copycode')){
   setTimeout(()=>button.textContent='复制代码',2000)
  };
 }
+// Browsing a list only reads totals. A foreground article may also qualify as a view.
+function showReads(nodes:HTMLElement[]){
+ const slug=nodes.find(n=>n.dataset.detail==='yes')?.dataset.reads;
+ const format=new Intl.NumberFormat('zh-CN');
+ let sequence=0, timer=0, recorded=false;
+ async function refresh(article?:string){
+  const current=++sequence;
+  try{
+   const res=await fetch('/blog/reads',{
+    credentials:'omit',cache:'no-store',mode:'same-origin',redirect:'error',
+    headers:article?{'X-Naiwa-Article':article}:{},signal:AbortSignal.timeout(4000)
+   });
+   if(!res.ok)return;
+   const totals=await res.json();
+   if(current!==sequence)return;
+   for(const node of nodes){
+    const count=totals[node.dataset.reads!];
+    if(!Number.isSafeInteger(count)||count<0)continue;
+    const number=format.format(count);
+    node.querySelector('span')!.textContent=number+(node.dataset.detail?' 次阅读':'');
+    node.setAttribute('aria-label',number+' 次阅读');
+    node.title=number+' 次阅读 · 每篇每天去重，详见「关于」';
+    node.hidden=false
+   }
+  }catch{/* A statistics outage must not affect reading. */}
+ }
+ function stop(){clearTimeout(timer)}
+ function schedule(){
+  stop();
+  if(!slug||recorded||document.visibilityState!=='visible')return;
+  timer=window.setTimeout(()=>{
+   if(document.visibilityState!=='visible')return;
+   recorded=true;
+   void refresh(slug)
+  },5000)
+ }
+ if(slug)document.addEventListener('visibilitychange',schedule);
+ addEventListener('pagehide',stop);
+ addEventListener('pageshow',e=>{if(e.persisted){recorded=false;void refresh();schedule()}});
+ void refresh();schedule()
+}
+const readNodes=all('[data-reads]');
+if(readNodes.length)showReads(readNodes);
 export {};
-
