@@ -30,9 +30,8 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends pandoc python3-yaml
           ln -s "$(command -v node)" node
-          # The test runner uses synthetic input only. Log converter errors here, never in the editor.
-          (ulimit -v 786432; printf '<p>Sample</p>' | /usr/bin/pandoc --sandbox --wrap=none -f html -t gfm-raw_html) || echo 'Virtual address space check failed'
           /usr/bin/python3 -B admin/test.py
       - name: Check public dependency advisories
         if: '!cancelled()'
         run: npm audit --audit-level=moderate
+      - run: npm audit signatures

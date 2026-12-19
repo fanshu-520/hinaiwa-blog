@@ -66,7 +66,10 @@ def codeblock(text,lang):
     return fence+lang+'\n'+text.rstrip('\n')+'\n'+fence
 def limits():
     resource.setrlimit(resource.RLIMIT_CPU,(8,10))
-    resource.setrlimit(resource.RLIMIT_AS,(768*1024**2,768*1024**2))
+    # GHC reserves a large virtual address range before it starts worker
+    # threads. Bound writable data here and total memory in the systemd unit.
+    resource.setrlimit(resource.RLIMIT_DATA,(768*1024**2,768*1024**2))
+    resource.setrlimit(resource.RLIMIT_CORE,(0,0))
 def convert(data,kind):
     if kind in FORMATS:
         if kind in ('docx','odt'):
