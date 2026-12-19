@@ -25,8 +25,8 @@ nav a:hover:after,nav [aria-current]:after{transform:scaleX(1)}nav [aria-current
 .tools a:hover,.tools button:hover,#motion:hover{background:#ffffff15}
 .tools .portal{width:auto;gap:5px;padding:0 16px;border-radius:22px;border:1px solid #ffffff50;font-size:14px;margin-left:8px}.portal svg{width:16px}
 .hero{isolation:isolate;position:relative;overflow:hidden;height:clamp(460px,37vw,710px);display:grid;align-items:center;background:#202364}
-.scenery,.hero:after,.scenery img,.scenery canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-.scenery{z-index:-2}.scenery img{object-fit:cover;object-position:50% 56%}
+.scenery,.hero:after,.scenery canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.scenery{z-index:-2;background:url("/blog/harbour.webp") 50% 56%/cover no-repeat}
 .hero:after{content:"";z-index:-1;background:linear-gradient(0deg,var(--bg) 0%,transparent 22%),linear-gradient(90deg,#0c1025e8 0%,#101437af 26%,#11143f0f 62%,transparent)}
 .intro{padding-top:42px;text-shadow:0 2px 18px #11153855}
 .eyebrow{font-size:12px;letter-spacing:.22em;font-weight:670;color:var(--gold);gap:12px}
@@ -73,11 +73,11 @@ progress{appearance:none;position:fixed;inset:0 0 auto;width:100%;height:3px;bor
 .card,.text,dialog[open]{animation:reveal .55s var(--ease) backwards}.card:nth-child(2){animation-delay:.07s}.card:nth-child(3){animation-delay:.14s}
 ::view-transition-old(root){animation-duration:.16s}::view-transition-new(root){animation:rise .36s var(--ease)}
 }
-@media(max-width:1050px){.wrap{width:90%}.grid{gap:15px}.detail{padding:16px}.meta{font-size:12px;gap:8px}.meta>span:not(.reads):before{margin-right:8px}.bar{gap:34px}.scenery img{object-position:60% 55%}}
-@media(max-width:830px){.grid{grid-template-columns:repeat(2,1fr)}.bar{height:72px}.tools .portal{display:none}.hero{height:430px}.intro h1{font-size:46px}.scenery img{object-position:76% 55%}.hero:after{background:linear-gradient(0deg,var(--bg),transparent 25%),linear-gradient(90deg,#0c1025ee,#10143787 44%,transparent 74%)}}
+@media(max-width:1050px){.wrap{width:90%}.grid{gap:15px}.detail{padding:16px}.meta{font-size:12px;gap:8px}.meta>span:not(.reads):before{margin-right:8px}.bar{gap:34px}.scenery{background-position:60% 55%}}
+@media(max-width:830px){.grid{grid-template-columns:repeat(2,1fr)}.bar{height:72px}.tools .portal{display:none}.hero{height:430px}.intro h1{font-size:46px}.scenery{background-position:76% 55%}.hero:after{background:linear-gradient(0deg,var(--bg),transparent 25%),linear-gradient(90deg,#0c1025ee,#10143787 44%,transparent 74%)}}
 @media(max-width:640px){
 .wrap{width:89%}.bar{gap:0;height:64px;justify-content:space-between}.logo{font-size:17px;gap:6px}.logo img{width:28px;height:28px}nav{gap:17px;font-size:14px}.tools{margin:0;gap:0}.tools a,.tools button{width:32px}.tools svg{width:18px}
-.hero{height:490px;align-items:start}.scenery img{object-position:94% bottom}.scenery{top:auto;height:83%}.hero:before{content:"";position:absolute;inset:0;background:linear-gradient(#171c53,#242b7b 17.2%,transparent 39%);z-index:-1}
+.hero{height:490px;align-items:start}.scenery{background-position:94% bottom}.scenery{top:auto;height:83%}.hero:before{content:"";position:absolute;inset:0;background:linear-gradient(#171c53,#242b7b 17.2%,transparent 39%);z-index:-1}
 .hero:after{background:linear-gradient(0deg,var(--bg),transparent 19%),linear-gradient(125deg,#121733c9,transparent 65%)}.intro{padding-top:104px}
 .eyebrow{font-size:10px}.intro h1{font-size:42px;margin:9px 0}.intro p{font-size:14px}
 .read{margin-top:24px;font-size:13px;padding:8px 16px;gap:6px}.cinema{bottom:12px}
@@ -85,7 +85,7 @@ progress{appearance:none;position:fixed;inset:0 0 auto;width:100%;height:3px;bor
 #articles{padding-top:20px}h3{font-size:21px}.text{margin-top:38px}.text p{font-size:17px}.entry{gap:10px;font-size:14px}.entry small{margin:0}
 footer{gap:14px;margin-top:54px;font-size:12px}
 }
-@media(max-width:390px){.tools a{display:none}.filters button{padding:4px 7px}.logo{font-size:16px}nav{gap:12px}.intro p{letter-spacing:0}.scenery img{object-position:95% bottom}}
+@media(max-width:390px){.tools a{display:none}.filters button{padding:4px 7px}.logo{font-size:16px}nav{gap:12px}.intro p{letter-spacing:0}.scenery{background-position:95% bottom}}
 @media(prefers-reduced-motion:reduce){:root{scroll-behavior:auto}*,::view-transition-group(*),::view-transition-new(*),::view-transition-old(*){animation:none!important;transition:none!important}}
 .still *{animation:none!important;transition:none!important}
 th+th,td+td{text-align:right}

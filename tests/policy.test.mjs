@@ -57,7 +57,7 @@ test('public posts reject reserved paths and likely private material', () => {
 test('public assets have a closed file list, including the media directory', () => {
   const dir = mkdtempSync(join(tmpdir(), 'blog-policy-'));
   try {
-    writeFileSync(join(dir, 'ui.js'), '');
+    for (const asset of ['ui.js', 'theme.js', 'harbour-day.webp']) writeFileSync(join(dir, asset), '');
     const media = join(dir, 'media');
     mkdirSync(media);
     writeFileSync(join(media, 'f'.repeat(64) + '.webp'), '');

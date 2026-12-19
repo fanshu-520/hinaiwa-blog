@@ -149,7 +149,7 @@ def runbuild(folder,posts):
             res=subprocess.run([str(ENGINE/'node'),*cmd],cwd=folder,env=env,stdout=log,stderr=subprocess.STDOUT,timeout=90)
             require(res.returncode==0,'构建未通过。线上未变，详情见 ~/Blog/build.log。')
     dist=folder/'dist'
-    wanted={'index.html','about/index.html','archive/index.html','rss.xml','ui.js','harbour.webp','naiwa.svg','train.png','coffee.png','signal.png'}
+    wanted={'index.html','about/index.html','archive/index.html','rss.xml','ui.js','theme.js','harbour-day.webp','harbour.webp','naiwa.svg','train.png','coffee.png','signal.png'}
     wanted.update(p.stem+'/index.html' for p in posts.glob('*.md'))
     used=set(json.loads((folder/'media-used.json').read_text()))
     for name in media:

@@ -43,7 +43,7 @@ function harbour(ctx:CanvasRenderingContext2D){
    w=canvas.clientWidth;h=canvas.clientHeight;
    const d=Math.min(devicePixelRatio,1.6);
    canvas.width=w*d;canvas.height=h*d;
-   const [x,y]=getComputedStyle(el('.scenery img')).objectPosition.split(' ').map(s=>parseFloat(s)/100);
+   const [x,y]=getComputedStyle(el('.scenery')).backgroundPosition.split(' ').map(s=>parseFloat(s)/100);
    k=Math.max(w/1672,h/941);left=(w-1672*k)*x;top=(h-941*k)*y;
    ctx.setTransform(d*k,0,0,d*k,d*left,d*top)
  }
@@ -53,8 +53,9 @@ function harbour(ctx:CanvasRenderingContext2D){
    last=ms;
    const t=ms/1000;
    ctx.clearRect(-left/k,-top/k,w/k,h/k);
+   const daytime=document.documentElement.dataset.theme==='light';
    ctx.fillStyle='#fff6d6';
-   for(const [x,y,a] of light){
+   if(!daytime)for(const [x,y,a] of light){
     ctx.globalAlpha=.46+.43*Math.sin(t*(.9+a/7)+a);
     const r=a>5.8?2.6:1.45;
     ctx.fillRect(x,y,r,r);
@@ -63,11 +64,11 @@ function harbour(ctx:CanvasRenderingContext2D){
    for(const [x,y,a] of glints){
     if(x>573&&x<705&&y<635||x<590&&y>639)continue;
     ctx.globalAlpha=.22+.21*Math.sin(t*2.6+a+y);
-    ctx.fillStyle=a>3?'#ffd696':'#99ddff';
+    ctx.fillStyle=daytime?'#ffffff':a>3?'#ffd696':'#99ddff';
     ctx.fillRect(x+5*Math.sin(t+a),y,3+a*2,1.6)
    }
    const phase=(t+7)%11;
-   if(phase<1.35){
+   if(!daytime&&phase<1.35){
     const x=1230-540*phase,y=55+148*phase;
     const tail=ctx.createLinearGradient(x,y,x+136,y-37);
     tail.addColorStop(0,'#fffce4');tail.addColorStop(1,'#d4eaff00');

@@ -8,7 +8,7 @@ function check(node,name){
  if(node.tagName){
   const tag=node.tagName, attrs=Object.fromEntries(node.attrs.map(a=>[a.name,a.value]));
   assert(!['iframe','style','embed','object','base','form','foreignObject'].includes(tag),name);
-  if(tag==='script')assert(attrs.src==='/blog/ui.js?v=4'&&node.childNodes.length===0,name);
+  if(tag==='script')assert(['/blog/theme.js?v=1','/blog/ui.js?v=5'].includes(attrs.src)&&node.childNodes.length===0,name);
   for(const [k,v] of Object.entries(attrs)){
    assert(!/^on|^style$|^srcdoc$/i.test(k),name);
    if(k!=='src'&&k!=='href')continue;
@@ -30,7 +30,7 @@ for(const f of paths){
  assert(/^[\w./-]+\.(html|css|js|png|svg|webp|xml)$/.test(f),f);
  if(f.endsWith('.html'))check(parse(readFileSync(name,'utf8')),name);
 }
-assert(paths.includes('rss.xml')&&paths.includes('index.html')&&paths.includes('ui.js'));
+for(const path of ['rss.xml','index.html','ui.js','theme.js','harbour.webp','harbour-day.webp'])assert(paths.includes(path),path);
 if(process.argv[2]!=='--studio'){
  for(const file of paths)if(file.startsWith('media/'))assert(used.has(file),'请先移走未被文章使用的图片。');
 }

@@ -35,8 +35,8 @@ http://:8080 {
   @art path /assets/*
   @pages path / /index.html /blog/*
   @blog path /blog
-  @journal path_regexp journal ^/blog/([a-z0-9-]+/|media/[a-f0-9]+\.webp|_astro/Layout\.[A-Za-z0-9_-]+\.css|ui\.js|naiwa\.svg|harbour\.webp|(coffee|train|signal)\.png|rss\.xml)?$
-  @files path / /index.html /main.css /shortcuts.css /main.js /shortcuts.js /assets/harbour.webp /assets/naiwa.svg /assets/hi.svg /assets/icons.svg
+  @journal path_regexp journal ^/blog/([a-z0-9-]+/|media/[a-f0-9]+\.webp|_astro/Layout\.[A-Za-z0-9_-]+\.css|(ui|theme)\.js|naiwa\.svg|harbour(-day)?\.webp|(coffee|train|signal)\.png|rss\.xml)?$
+  @files path / /index.html /main.css /shortcuts.css /main.js /shortcuts.js /assets/harbour.webp /assets/harbour-day.webp /assets/naiwa.svg /assets/hi.svg /assets/icons.svg
   route {
     respond @write 405
     redir @www https://example.org{uri} 301

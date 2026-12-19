@@ -35,7 +35,7 @@ http://:8080 {
   @art path /assets/*
   @pages path / /index.html /blog/*
   @blog path /blog
-  @files path / /index.html /main.css /shortcuts.css /main.js /shortcuts.js /assets/harbour.webp /assets/naiwa.svg /assets/hi.svg /assets/icons.svg
+  @files path / /index.html /main.css /shortcuts.css /main.js /shortcuts.js /assets/harbour.webp /assets/harbour-day.webp /assets/naiwa.svg /assets/hi.svg /assets/icons.svg
   route {
     respond @write 405
     redir @www https://example.org{uri} 301

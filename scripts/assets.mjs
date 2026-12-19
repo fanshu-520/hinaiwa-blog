@@ -1,7 +1,7 @@
 import {lstatSync, readdirSync} from 'node:fs';
 import {join} from 'node:path';
 
-const fixed = new Set(['ui.js', 'naiwa.svg', 'harbour.webp', 'coffee.png', 'train.png', 'signal.png']);
+const fixed = new Set(['ui.js', 'theme.js', 'harbour-day.webp', 'naiwa.svg', 'harbour.webp', 'coffee.png', 'train.png', 'signal.png']);
 const media = /^[a-f0-9]{64}\.webp$/;
 
 // Astro copies the entire public directory. Reject unknown files before copying.

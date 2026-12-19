@@ -2,6 +2,7 @@
 import {posts} from './data';
 import './style.css';
 import './reader.css';
+import './theme.css';
 const {title,desc="奶娃的个人博客，记录网络技术、旅行见闻和咖啡日常。",tab}=Astro.props;
 const url=new URL(Astro.url.pathname,Astro.site);
 const links=[['首页','/blog/'],['归档','/blog/archive/'],['关于','/blog/about/']];
@@ -19,16 +20,36 @@ const links=[['首页','/blog/'],['归档','/blog/archive/'],['关于','/blog/ab
 <link rel="canonical" href={url}/>
 <link rel="icon" type="image/svg+xml" href="/blog/naiwa.svg"/>
 <link rel="alternate" type="application/rss+xml" title="奶娃的博客" href="/blog/rss.xml"/>
-<script is:inline type="module" src="/blog/ui.js?v=4"></script>
+<script is:inline src="/blog/theme.js?v=1"></script>
+<script is:inline type="module" src="/blog/ui.js?v=5"></script>
 </head>
 <body class:list={{home:tab==='首页'}}>
 <a class="skip" href="#main">跳到正文</a>
 <header><div class="wrap bar">
-<a class="logo" href="/blog/"><img src="/blog/naiwa.svg" width="36" height="36" alt=""/>Hi, Naiwa</a>
+<a class="logo" href="/blog/" aria-label="Hi, Naiwa 首页"><img src="/blog/naiwa.svg" width="36" height="36" alt=""/><span>Hi, Naiwa</span></a>
 <nav aria-label="博客导航">{links.map(([name,href])=><a href={href} aria-current={tab===name?'page':undefined}>{name}</a>)}</nav>
 <div class="tools">
 <button id="find" aria-label="搜索文章" title="搜索文章 ( / )" hidden><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg></button>
 <a href="/blog/rss.xml" title="订阅 RSS" aria-label="订阅 RSS"><svg viewBox="0 0 24 24"><path d="M4 4a16 16 0 0 1 16 16M4 10a10 10 0 0 1 10 10"/><circle cx="5" cy="19" r="1.2" fill="currentColor"/></svg></a>
+<div class="theme-control" hidden>
+  <button type="button" id="theme-toggle" aria-label="切换到亮色">
+    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <g class="theme-sun">
+        <circle cx="12" cy="12" r="4"/>
+        <path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/>
+      </g>
+      <path class="theme-moon" d="M20.75 13.25A9 9 0 0 1 10.75 3.25a9 9 0 1 0 10 10Z"/>
+    </svg>
+  </button>
+  <label class="theme-options" title="主题设置（按设备当地时间）">
+    <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg>
+    <select id="theme-choice" aria-label="主题设置（按设备当地时间）">
+      <option value="auto">自动（07:00–19:00 亮色）</option>
+      <option value="light">始终亮色</option>
+      <option value="dark">始终深色</option>
+    </select>
+  </label>
+</div>
 <a class="portal" href="/">导航站 <svg viewBox="0 0 24 24"><path d="M6 18 18 6M6 6h12v12"/></svg></a>
 </div>
 </div></header>
