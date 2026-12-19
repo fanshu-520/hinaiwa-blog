@@ -5,6 +5,7 @@ import sys, tempfile, urllib.request, zipfile
 from pathlib import Path
 from zoneinfo import ZoneInfo
 import yaml
+from validation import check_config, check_slug, local_opener, require
 BASE=Path(__file__).resolve().parent
 ENGINE=BASE.parent
 STATE=Path.home()/'Blog'
@@ -21,8 +22,6 @@ def now():return dt.datetime.now(ZoneInfo('Asia/Hong_Kong'))
 def stamp():return now().strftime('%Y%m%d-%H%M%S-')+secrets.token_hex(3)
 def safe(s):return re.sub(r'[\x00-\x08\x0b-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]','',str(s))
 def clean(s):return safe(s).replace('\n',' ').strip()
-def require(ok,msg):
-    if not ok:raise ValueError(msg)
 def write(path,s):
     fd,tmp=tempfile.mkstemp(dir=path.parent,prefix='.save-')
     with os.fdopen(fd,'w') as f:
@@ -30,15 +29,23 @@ def write(path,s):
     os.replace(tmp,path)
 def setup(c):
     global STORE,LIVE,VER,CONF
-    CONF=c;STORE=Path(c['store']);LIVE=STORE/'current';VER=STORE/'versions'
+    check_config(c)
+    CONF=dict(c);STORE=Path(c['store']);LIVE=STORE/'current';VER=STORE/'versions'
+    require(STORE.is_dir() and not STORE.is_symlink() and STORE.stat().st_uid==os.getuid()
+            and not STORE.stat().st_mode & 0o022,'发布目录必须由写作账户持有，禁止其他账户写入。')
+    require(not LIVE.is_symlink() or (LIVE.resolve().parent==VER.resolve() and LIVE.is_dir()),
+            '当前发布版本目录无效。')
     os.umask(0o077)
-    for p in (STATE,DRAFTS,MEDIA,BIN):
-        p.mkdir(exist_ok=True);p.chmod(0o700)
-    VER.mkdir(exist_ok=True);VER.chmod(0o711)
+    for p in (STATE,DRAFTS,MEDIA,BIN,VER):
+        p.mkdir(exist_ok=True)
+        require(p.is_dir() and not p.is_symlink() and p.stat().st_uid==os.getuid(),'请检查写作目录及其所有权。')
+        p.chmod(0o711 if p==VER else 0o700)
 def read(p):
+    require(p.is_file() and not p.is_symlink(),'文章必须为普通文件。')
     m=re.fullmatch(r'---\n(.+?)\n---\n(.*)',p.read_text(encoding='utf-8-sig'),re.S)
     require(m,'文章头格式不正确。')
     meta=yaml.safe_load(m[1])
+    require(isinstance(meta,dict) and not meta.get('draft'),'请将未发布的文章移至私有草稿目录。')
     return {**{k:str(meta[k]) for k in ['title','date','cover','category','summary']},'body':m[2].rstrip('\n')}
 def pack(d):
     return '---\n'+''.join(k+': '+json.dumps(d[k],ensure_ascii=False)+'\n' for k in ('title','category','date','cover','summary'))+'---\n'+d['body'].rstrip('\n')+'\n'
@@ -89,13 +96,15 @@ def activate(v):
 def verify(v):
     url=CONF.get('local')
     if not url:return
-    opener=urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    check_config(CONF)
+    opener=local_opener()
     for item in ('','archive/','rss.xml',*(p.stem+'/' for p in (v/'posts').glob('*.md'))):
         req=urllib.request.Request(url+'/blog/'+item,headers={'Host':CONF['site'].split('://')[1]})
         with opener.open(req,timeout=4) as res:
             expected=v/'public'/'blog'/item
             if expected.is_dir():expected=expected/'index.html'
-            require(res.read()==expected.read_bytes(),'站点内容校验失败。')
+            content=expected.read_bytes()
+            require(res.status==200 and res.read(len(content)+1)==content,'站点内容校验失败。')
 def switch(v):
     old=LIVE.resolve() if LIVE.is_symlink() else None
     try:
@@ -106,7 +115,9 @@ def switch(v):
         raise
 def runbuild(folder,posts):
     for f in ('astro.config.mjs','package.json','tsconfig.json'):shutil.copy2(ENGINE/f,folder/f)
-    for f in ('public','scripts','src'):shutil.copytree(ENGINE/f,folder/f,ignore=shutil.ignore_patterns('posts'))
+    for f in ('public','scripts','src'):
+        ignore=shutil.ignore_patterns('media') if f=='public' else shutil.ignore_patterns('posts')
+        shutil.copytree(ENGINE/f,folder/f,ignore=ignore,symlinks=True)
     shutil.copytree(posts,folder/'src/posts')
     media=set()
     for article in posts.glob('*.md'):
@@ -121,7 +132,7 @@ def runbuild(folder,posts):
         if not dep.name.startswith('.'):(modules/dep.name).symlink_to(dep)
     env={'PATH':'/usr/bin:/bin','HOME':str(folder),'LANG':'C.UTF-8','SITE_URL':CONF['site'],'ASTRO_TELEMETRY_DISABLED':'1','NODE_OPTIONS':'--max-old-space-size=512'}
     with (STATE/'build.log').open('w') as log:
-        for cmd in [['node_modules/astro/bin/astro.mjs','build'],['scripts/check.mjs']]:
+        for cmd in [['node_modules/astro/bin/astro.mjs','build'],['scripts/check.mjs','--studio']]:
             res=subprocess.run([str(ENGINE/'node'),*cmd],cwd=folder,env=env,stdout=log,stderr=subprocess.STDOUT,timeout=90)
             require(res.returncode==0,'构建未通过。线上未变，详情见 ~/Blog/build.log。')
     dist=folder/'dist'
@@ -141,11 +152,18 @@ def runbuild(folder,posts):
     require(files==wanted and len(list((dist/'_astro').glob('Layout.*.css')))==1,'静态文件清单异常，已取消发布。')
     return dist
 def publish(action,slug='',initial=None):
-    require(not slug or re.fullmatch('[a-z0-9-]{1,64}',slug),'网址格式不正确。')
+    if slug:check_slug(slug)
     v=VER/stamp();v.mkdir()
     try:
         posts=v/'posts'
-        shutil.copytree(initial or LIVE/'posts',posts);posts.chmod(0o700)
+        source=initial or LIVE/'posts'
+        require(source.is_dir() and not source.is_symlink(),'文章源目录无效。')
+        posts.mkdir(mode=0o700)
+        for src in source.glob('*.md'):
+            if src.name.endswith('.draft.md'):continue
+            require(src.is_file() and not src.is_symlink(),'文章必须为普通文件。')
+            check_slug(src.stem)
+            shutil.copy2(src,posts/src.name)
         target=posts/(slug+'.md')
         if action=='发布':
             d=read(DRAFTS/target.name)
@@ -158,6 +176,9 @@ def publish(action,slug='',initial=None):
             target.unlink()
         elif action=='更新阅读样式':require(LIVE.is_symlink(),'站点未初始化。')
         else:require(initial is not None and not LIVE.exists(),'站点已经初始化。')
+        for article in posts.glob('*.md'):
+            read(article)
+            secretcheck(article.read_text(encoding='utf-8-sig'))
         write(v/'label',clean(action+(' · '+d['title'] if slug else '')))
         with tempfile.TemporaryDirectory(dir=STATE) as t:
             dist=runbuild(Path(t),posts)

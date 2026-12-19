@@ -4,6 +4,7 @@
   "type": "module",
   "version": "1.2.0",
   "scripts": {
+    "test": "node --test tests/policy.test.mjs",
     "dev": "npm run prepare-ui && astro dev",
     "build": "npm run prepare-ui && astro build && node scripts/check.mjs",
     "preview": "astro preview",

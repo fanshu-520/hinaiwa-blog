@@ -3,7 +3,7 @@ import sys, json, re, os, fcntl, base64, hashlib, zipfile
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 import engine as b
-from engine import require
+from validation import check_date, check_slug, require
 def rev(path):
     return hashlib.sha256(path.read_bytes()).hexdigest() if path.is_file() else ''
 def version():return b.LIVE.resolve().name
@@ -34,7 +34,7 @@ def main(r):
         require((v/'public/blog/index.html').is_file(),'版本不存在')
         b.switch(v);return {}
     slug=r['id']
-    require(re.fullmatch('[a-z0-9-]{1,64}',slug) and slug not in ['about','archive','media','admin'],'文章地址无效')
+    check_slug(slug)
     p=b.DRAFTS/(slug+'.md');live=b.LIVE/'posts'/p.name;trash=b.BIN/p.name
     if a=='open':
         src=p if r['state']=='draft' else live
@@ -55,7 +55,7 @@ def main(r):
         body=b.safe(d['body'].replace('\r\n','\n'))
         category=d['category'];title=b.clean(d['title'])
         require(category in b.CATS and len(title)<=100,'请检查标题和分类')
-        require(re.fullmatch(r'\d{4}-\d\d-\d\d',d['date']),'日期无效')
+        check_date(d['date'])
         require(live.exists() or p.exists() or re.fullmatch(r'\d{8}-\d{6}-[a-f0-9]{6}',slug),'新文章地址无效')
         summary=b.clean(d['summary'])[:180]
         b.draft(p,dict(body=body,title=title,date=d['date'],category=category,cover=b.CATS[category],summary=summary))

@@ -1,12 +1,12 @@
 # 奶娃 · 网页写作台
 
-使用原来的 SSH 账户建立本地转发。终端中的示例主机名和账户名需要替换成自己的 SSH 目标。若平时已经使用 SSH 别名，直接用别名即可。
+用运行服务的非 root 写作账户建立 SSH 本地转发。首次部署请先完成下方「从源码重建」。终端中的示例主机名和账户名需要替换成自己的 SSH 目标。若平时已经使用 SSH 别名，直接用别名即可。
 
 ```sh
 ssh -NT -o ExitOnForwardFailure=yes -L 127.0.0.1:8787:127.0.0.1:8787 writer@example.org
 ```
 
-在同一设备的浏览器地址栏输入 http://127.0.0.1:8787/ 。保持 SSH 连接，退出时断开转发即可。使用图形 SSH 客户端时，新建本地转发，源和目标都填 127.0.0.1，两个端口都填 8787。不要开启允许其他设备连接或将端口绑定到所有网卡。
+在同一设备打开 [本地写作台](http://127.0.0.1:8787/)。保持 SSH 连接，退出时断开转发即可。使用图形 SSH 客户端时，新建本地转发，源和目标都填 127.0.0.1，两个端口都填 8787。不要开启允许其他设备连接或将端口绑定到所有网卡。
 
 ## 写作
 
@@ -19,7 +19,7 @@ ssh -NT -o ExitOnForwardFailure=yes -L 127.0.0.1:8787:127.0.0.1:8787 writer@exam
 
 ## 访问边界与数据
 
-服务只监听 IPv4 回环地址。以 SSH 身份作为访问边界，不另设网页密码。只允许与服务相同 Linux UID 的本机反向连接，校验 Host、浏览器来源和会话令牌。此账户下运行的其他本机程序，以及可使用本地隧道的设备进程，属于同一信任范围。不要把管理账户、共享转发或这台设备提供给不受信任的人。不要把写作台接入公网反向代理。服务重启后请刷新浏览器。该方案需要 Linux 的 /proc/net/tcp 和 SSH 服务允许本地端口转发。
+服务只监听 IPv4 回环地址。以 SSH 身份作为访问边界，不另设网页密码。只允许与服务相同 Linux UID 的本机反向连接，校验 Host、浏览器来源和会话令牌。此账户下运行的其他本机程序，以及可使用本地隧道的设备进程，属于同一信任范围。不要把管理账户、共享转发或这台设备提供给不受信任的人。不要把写作台接入公网反向代理。服务重启后请刷新浏览器。默认端口是 8787。若通过 `STUDIO_PORT` 改用其他端口，取值限于 1024 至 65535，SSH 两端端口及浏览器地址也要一并更新。该方案需要 Linux 的 /proc/net/tcp 和 SSH 服务允许本地端口转发。
 
 应用目录只读。服务仅可写入账户主目录下的 Blog 和独立发布目录。Blog 保存草稿、回收站、处理后的图片和最近构建日志。发布目录的 versions 保存文章源文件和可切换的静态版本。公开站点仅读取 current/public 下的白名单路径。先构建、校验，再切换并检查本机 HTTP 响应，检查失败回到上一个版本。保存历史时复用相同的静态文件。未引用图片仍在私人图片目录，清理前需核查草稿、回收站和历史版本。
 
@@ -28,12 +28,12 @@ ssh -NT -o ExitOnForwardFailure=yes -L 127.0.0.1:8787:127.0.0.1:8787 writer@exam
 ## 从源码重建
 
 1. 使用 Linux、Node.js 26、npm 11、Python 3.12、PyYAML、Pandoc 3 和 Caddy 2。以普通写作账户运行 npm ci --ignore-scripts、npm run prepare-ui 和 npm run studio。将兼容的 node 可执行文件放到项目根目录，文件名为 node。用 python3 admin/test.py 在临时目录测试转换、发布、下线和回滚。构建后可以用 npm ci --omit=dev --ignore-scripts 只保留运行依赖。
-2. 应用放入写作账户主目录中的 .local/share/naiwa-studio，限制为该账户访问。创建仅用户可读写的 ~/Blog，管理员准备属于该账户的独立发布目录，如 /srv/journal，权限为 0711。复制 admin/config.example.json 到 admin/config.json，配置 site 和 store。不要提交这份文件。
-3. 仅在全新部署且尚未有版本时，在项目根目录执行以下初始化命令。现有版本应保留原来的发布目录。
+2. 应用放入写作账户主目录中的 .local/share/naiwa-studio，限制为该账户访问。创建仅用户可读写的 ~/Blog，管理员准备属于该账户的独立发布目录，如 /srv/journal，权限为 0711。首次部署时执行 `install -m 600 admin/config.example.json admin/config.json`，填入实际的 `site` 和 `store`。已有配置不要覆盖。服务要求配置文件归当前账户独占，不能使用符号链接。已有安装升级前核对所属账户并运行 `chmod 600 admin/config.json`。不要提交此文件。
+3. 仅在全新部署且尚未有版本时，确认 `src/posts/` 中只有可公开的文章，移走带 `draft: true` 的文件。随后在项目根目录执行以下初始化命令。现有版本应保留原来的发布目录。
 
 ```sh
 python3 -c 'import sys,json;sys.path.insert(0,"admin");import engine as b;b.setup(json.loads((b.BASE/"config.json").read_text()));b.publish("首次上线",initial=b.ENGINE/"src/posts")'
 ```
 
-4. 根据 admin/Caddyfile.example 合并公开博客路由。确认回环 HTTP 源地址和 Host，对 Caddy 配置执行校验后加载。在 admin/config.json 中增加 local 字段，值为本机 HTTP 回环源地址，包含端口，不带路径。不要将管理服务的端口写入 local。
+4. 根据 admin/Caddyfile.example 合并公开博客路由。确认回环 HTTP 源地址和 Host，对 Caddy 配置执行校验后加载。在 admin/config.json 中增加可选的 `local` 字段，例如 `http://127.0.0.1:8080`。只接受该 IPv4 回环地址和合法端口，校验请求不使用代理、不跟随跳转。省略此字段时跳过 HTTP 校验。不要将管理服务的端口写入 local。
 5. 将 admin/studio.service.example 里的 WRITER 替换为 SSH 用户及其组名，调整发布目录和主目录。注册为 systemd 服务并启动，核对只监听回环。以该 SSH 用户建立本地转发后访问。更新时保留 admin/config.json、~/Blog 和版本目录，重新构建并重启服务。
