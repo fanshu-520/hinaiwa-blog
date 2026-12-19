@@ -1,20 +1,37 @@
 import {writeFileSync,readFileSync,readdirSync,existsSync,lstatSync} from 'node:fs';
 import assert from 'node:assert/strict';
-import {join} from 'node:path';
+import {join,resolve,sep} from 'node:path';
+import {parse} from 'parse5';
 const paths=readdirSync('dist',{recursive:true});
+const used=new Set();
+function check(node,name){
+ if(node.tagName){
+  const tag=node.tagName, attrs=Object.fromEntries(node.attrs.map(a=>[a.name,a.value]));
+  assert(!['iframe','style','embed','object','base','form','foreignObject'].includes(tag),name);
+  if(tag==='script')assert(attrs.src==='/blog/ui.js?v=2'&&node.childNodes.length===0,name);
+  for(const [k,v] of Object.entries(attrs)){
+   assert(!/^on|^style$|^srcdoc$/i.test(k),name);
+   if(k!=='src'&&k!=='href')continue;
+   assert(/^(https:\/\/|#|\/(?!\/))/i.test(v),name);
+   if(k==='src')assert(v.startsWith('/blog/'),name);
+   if(!v.startsWith('/blog/'))continue;
+   const path=v.slice(6).split(/[?#]/)[0];
+   const target=resolve('dist',path,path.endsWith('/')||!path?'index.html':'');
+   assert(target.startsWith(resolve('dist')+sep)&&existsSync(target),name+' '+path);
+   if(tag==='img'&&path.startsWith('media/'))used.add(path);
+  }
+ }
+ for(const child of node.childNodes||[])check(child,name)
+}
 for(const f of paths){
  const name=join('dist',f);
  assert(!lstatSync(name).isSymbolicLink());
  if(lstatSync(name).isDirectory())continue;
  assert(/^[\w./-]+\.(html|css|js|png|svg|webp|xml)$/.test(f),f);
- if(!f.endsWith('.html'))continue;
- const html=readFileSync(name,'utf8');
- assert(!/<(?:script(?![^>]*\ssrc=)|style\b|iframe\b|object\b|embed\b)|\son\w+=|\sstyle=|javascript:/i.test(html),name);
- for(const [,path] of html.matchAll(/(?:href|src)="\/blog\/([^"?#]*)/g)){
-   assert(existsSync(join('dist',path,path.endsWith('/')||!path?'index.html':'')),path)
- }
+ if(f.endsWith('.html'))check(parse(readFileSync(name,'utf8')),name);
 }
 assert(paths.includes('rss.xml')&&paths.includes('index.html')&&paths.includes('ui.js'));
-console.log('Static file and link checks passed.');
+writeFileSync('media-used.json',JSON.stringify([...used]));
 const routes=paths.filter(f=>lstatSync(join('dist',f)).isFile()).map(f=>'/blog/'+f.replaceAll('\\','/').replace(/(^|\/)index\.html$/,'$1')).sort();
 writeFileSync('blog.caddy','@blogfiles path '+routes.join(' ')+'\nfile_server @blogfiles\n');
+console.log('Static file and link checks passed.');

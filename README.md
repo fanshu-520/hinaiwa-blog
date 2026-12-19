@@ -2,6 +2,10 @@
 
 简体中文静态博客，部署在主站的 /blog/ 下。主页展示最新文章，支持分类、按标题和摘要搜索、阅读进度、归档、RSS。像素风夜景用 Canvas 叠加流星和水面反光，画面离开视口或进入后台会暂停。用右下角按钮可停用动效，浏览器只记住这项偏好。
 
+## 网页写作台
+
+使用 SSH 本地转发访问私有网页，支持富文本和 Markdown、实时预览、草稿、图片、文件导入、下线、回收站和版本恢复。[访问方式与部署说明](admin/README.md)。下文适用于独立静态构建，在线写作无需手动构建。
+
 ## 本地开发
 
 使用 Node.js 26 和 npm 11。在项目根目录运行以下命令。
@@ -11,7 +15,7 @@ npm ci --ignore-scripts
 npm run dev
 ```
 
-访问 http://localhost:4321/blog/ 。构建使用 Astro 7、TypeScript 7 和 Node.js。生产环境只托管静态文件，没有数据库、登录接口、第三方字体或统计 SDK。锁文件固定依赖。css-what 通过 overrides 更新到 8.1.0，升级 Astro 时重新检查上游依赖、npm audit 和构建结果。
+访问 http://localhost:4321/blog/ 。构建使用 Astro 7、TypeScript 7 和 Node.js。公开博客只托管静态文件，没有数据库、登录接口、第三方字体或统计 SDK。锁文件固定依赖。css-what 通过 overrides 更新到 8.1.0，升级 Astro 时重新检查上游依赖、npm audit 和构建结果。
 
 ## 新文章
 
@@ -30,7 +34,7 @@ draft: true
 在这里写正文。
 ```
 
-封面选 signal、train 或 coffee。确认公开内容后移除 draft 并重新构建。草稿源文件仍可能被 Git 收录，私密笔记请放在项目目录之外。不要写入真实地址、账户、密钥、网络拓扑或含定位信息的照片。Markdown 只接收可信作者的内容。避免内联 HTML 样式和带对齐符的表格，以兼容严格的内容安全策略。
+封面选 signal、train 或 coffee。确认公开内容后移除 draft 并重新构建。草稿源文件仍可能被 Git 收录，私密笔记请放在项目目录之外。不要写入真实地址、账户、密钥、网络拓扑或含定位信息的照片。Markdown 只接收可信作者的内容。支持围栏代码块、表格、引用和列表。Markdown 使用 markdown-it，代码使用 Highlight.js 在构建期着色。原始 HTML 作为文字展示。
 
 ## 发布与回滚
 

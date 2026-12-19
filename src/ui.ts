@@ -92,4 +92,20 @@ function harbour(ctx:CanvasRenderingContext2D){
  };
  sync()
 }
+for(const button of document.querySelectorAll<HTMLButtonElement>('.copycode')){
+ const code=button.closest('.snippet')!.querySelector('code')!;
+ button.hidden=false;
+ button.onclick=async()=>{
+  try{
+   await navigator.clipboard.writeText(code.textContent||'');
+   button.textContent='已复制';
+  }catch{
+   const range=document.createRange();range.selectNodeContents(code);
+   const selection=getSelection();selection?.removeAllRanges();selection?.addRange(range);
+   button.textContent='已选中，请手动复制';
+  }
+  setTimeout(()=>button.textContent='复制代码',2000)
+ };
+}
 export {};
+

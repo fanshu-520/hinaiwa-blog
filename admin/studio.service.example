@@ -1,0 +1,44 @@
+[Unit]
+Description=Naiwa private web editor
+After=network.target
+
+[Service]
+Type=exec
+User=WRITER
+Group=WRITER
+Environment=HOME=/home/WRITER
+Environment=NODE_ENV=production
+WorkingDirectory=/home/WRITER/.local/share/naiwa-studio
+ExecStart=/home/WRITER/.local/share/naiwa-studio/node admin/server.mjs
+Restart=on-failure
+RestartSec=3
+UMask=0077
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/home/WRITER/Blog /srv/journal
+InaccessiblePaths=-/home/WRITER/.ssh -/home/WRITER/.aws -/home/WRITER/.oci -/home/WRITER/.config -/home/WRITER/.local/share/ssh-mcp-pro -/home/WRITER/.gnupg -/home/WRITER/.bash_history -/run/docker.sock -/run/containerd -/run/dbus -/run/systemd/private
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+ProtectKernelLogs=yes
+ProtectClock=yes
+ProtectHostname=yes
+LockPersonality=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+RestrictNamespaces=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+CapabilityBoundingSet=
+AmbientCapabilities=
+IPAddressDeny=any
+IPAddressAllow=localhost
+MemoryMax=1100M
+TasksMax=128
+LimitCORE=0
+KillMode=control-group
+
+[Install]
+WantedBy=multi-user.target

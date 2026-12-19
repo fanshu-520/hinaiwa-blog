@@ -1,0 +1,45 @@
+{
+  admin off
+  persist_config off
+  auto_https off
+}
+http://:8080 {
+  bind 127.0.0.1
+  root * /srv/navigation/current
+  header {
+    -Server
+    Content-Security-Policy "default-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'; script-src 'self'; script-src-attr 'none'; style-src 'self'; img-src 'self'; connect-src 'none'; font-src 'none'; frame-src 'none'; frame-ancestors 'none'; worker-src 'none'; require-trusted-types-for 'script'; trusted-types 'none'; upgrade-insecure-requests"
+    Strict-Transport-Security "max-age=31536000"
+    X-Content-Type-Options "nosniff"
+    X-Frame-Options "DENY"
+    Referrer-Policy "no-referrer"
+    Permissions-Policy "geolocation=(), camera=(), microphone=(), payment=(), usb=(), display-capture=(), browsing-topics=()"
+    Cross-Origin-Opener-Policy "same-origin"
+    Cross-Origin-Resource-Policy "same-origin"
+    X-Permitted-Cross-Domain-Policies "none"
+  }
+  @www host www.example.org
+  @main host example.org
+  @write not method GET HEAD
+  @art path /assets/*
+  @pages path / /index.html /blog/*
+  @blog path /blog
+  @journal path_regexp journal ^/blog/([a-z0-9-]+/|media/[a-f0-9]+\.webp|_astro/Layout\.[A-Za-z0-9_-]+\.css|ui\.js|naiwa\.svg|harbour\.webp|(coffee|train|signal)\.png|rss\.xml)?$
+  @files path / /index.html /main.css /shortcuts.css /main.js /shortcuts.js /assets/harbour.webp /assets/naiwa.svg /assets/hi.svg /assets/icons.svg
+  route {
+    respond @write 405
+    redir @www https://example.org{uri} 301
+    handle @main {
+      redir @blog /blog/ 308
+      header @pages Cache-Control "public, max-age=0, must-revalidate, no-transform"
+      header @art Cache-Control "public, max-age=86400"
+      encode zstd gzip
+      file_server @files
+      route @journal {
+        root * /srv/journal/current/public
+        file_server
+      }
+    }
+    respond 404
+  }
+}

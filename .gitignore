@@ -12,3 +12,13 @@ blog.caddy
 .DS_Store
 .vscode/
 .idea/
+
+/node
+/admin/config.json
+__pycache__/
+*.pyc
+/Blog/
+
+/admin/web/bundle.js
+/media-used.json
+/public/media/

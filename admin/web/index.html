@@ -1,0 +1,30 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>奶娃 · 写作台</title><meta name="studio" content="SESSION_TOKEN"><link rel="icon" href="/naiwa.svg"><link rel="stylesheet" href="/reader.css"><link rel="stylesheet" href="/style.css"><script defer src="/bundle.js"></script></head>
+<body>
+<section id="desk">
+<aside><div class="brand"><img src="/naiwa.svg" alt="" width="40" height="40"><b>Hi, Naiwa<small>写作台</small></b></div>
+<nav><button data-page="all" class="on"><i data-i="Files"></i>所有文章<span></span></button><button data-page="draft"><i data-i="NotepadText"></i>草稿箱<span></span></button><button data-page="live"><i data-i="BookOpen"></i>已发布<span></span></button>
+<hr><button data-page="history"><i data-i="History"></i>发布记录</button><button data-page="trash"><i data-i="Trash2"></i>回收站</button></nav>
+<div class="scene"></div><a id="site" target="_blank" rel="noreferrer"><i data-i="Globe"></i>访问博客<i data-i="ArrowUpRight"></i></a></aside>
+<main>
+<header><span>奶娃的博客 <em> / </em> 内容管理</span><div class="private"><i data-i="ShieldCheck"></i> SSH 私密访问</div></header>
+<div class="heading"><div><h1 id="heading">所有文章</h1><p id="sub">正在读取文章…</p></div><div class="row"><button id="bring"><i data-i="Upload"></i>导入</button><button id="new" class="primary"><i data-i="Plus"></i>写文章</button></div></div>
+<div id="tools"><label class="search"><i data-i="Search"></i><input id="q" type="search" placeholder="搜索标题、摘要…" aria-label="搜索文章"><kbd>/</kbd></label><select id="filter" aria-label="分类"><option value="">全部分类</option><option>技术</option><option>旅行</option><option>生活</option></select></div>
+<div id="items"></div>
+</main></section>
+<section id="work" hidden>
+<header><div class="row"><button id="back" title="返回文章列表"><i data-i="ArrowLeft"></i>返回</button><span id="status" role="status">草稿</span></div><div class="modes"><button data-m="rich" class="on">富文本</button><button data-m="md">Markdown</button><button id="split"><i data-i="Columns2"></i>预览</button></div>
+<div class="row"><button id="save">存草稿</button><button class="primary" id="publish"><i data-i="Send"></i>发布</button></div></header>
+<div id="paper">
+<div id="edit">
+<div class="titlebox"><input id="title" placeholder="写下文章标题" aria-label="文章标题" maxlength="100">
+<div class="row"><select id="category" aria-label="文章分类"><option>技术</option><option>旅行</option><option>生活</option></select><span id="count"></span><button id="details">编辑摘要</button></div>
+<textarea id="summary" hidden rows="2" maxlength="180" placeholder="可选。留空时从正文生成摘要，发布前可以修改。"></textarea></div>
+<div id="bar" role="toolbar" aria-label="格式工具"></div>
+<div id="rich" class="prose"></div><textarea id="raw" spellcheck="false" placeholder="用 Markdown 写作…" aria-label="Markdown 正文" hidden></textarea>
+</div>
+<div id="preview" hidden><div class="prevlabel">阅读预览 <button id="closeprev" aria-label="关闭预览"><i data-i="X"></i></button></div><h1 id="pvtitle"></h1><img id="cover" alt=""><div class="prose" id="pvtext"></div></div>
+</div></section>
+<input type="file" id="import" hidden><input type="file" id="pic" accept="image/png,image/jpeg,image/webp" hidden>
+<dialog id="modal"><form method="dialog"><h2 id="question"></h2><p id="description"></p><div id="extra"></div><div class="row"><button value="cancel" formnovalidate>取消</button><button class="primary" id="ok" value="ok">确定</button></div></form></dialog>
+<div id="toast" role="status" hidden></div>
+</body></html>
