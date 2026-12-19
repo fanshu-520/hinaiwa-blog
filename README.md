@@ -15,7 +15,7 @@ npm ci --ignore-scripts
 npm run dev
 ```
 
-访问 http://localhost:4321/blog/ 。构建使用 Astro 7、TypeScript 7 和 Node.js。公开博客只托管静态文件，没有数据库、登录接口、第三方字体或统计 SDK。锁文件固定依赖。css-what 通过 overrides 更新到 8.1.0，升级 Astro 时重新检查上游依赖、npm audit 和构建结果。
+访问 http://localhost:4321/blog/ 。构建使用 Astro 7、TypeScript 7 和 Node.js。博客内容为静态文件，没有公开登录接口、第三方字体或统计 SDK。首页和文章可从本站独立的[阅读数服务](counter/README.md)查询累计次数。统计服务使用本机 SQLite，关闭时仍可正常阅读。锁文件固定依赖。css-what 通过 overrides 更新到 8.1.0，升级 Astro 时重新检查上游依赖、npm audit 和构建结果。
 
 ## 新文章
 

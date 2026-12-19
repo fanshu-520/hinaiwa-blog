@@ -37,6 +37,7 @@ kbd{border:1px solid var(--line);border-radius:5px;padding:0 6px;background:var(
 .doc{display:flex;align-items:center;gap:18px;min-width:0;text-align:left;padding:0;justify-content:start;background:transparent;border:0}
 .doc:hover{background:none}.doc img{width:104px;aspect-ratio:1.68;object-fit:cover;border-radius:9px;image-rendering:pixelated}
 .doc div{min-width:0}.doc b,.doc small{display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.doc small{font-variant-numeric:tabular-nums;white-space:normal;overflow-wrap:anywhere}
 .doc b{font-size:16px}.doc small,.history small{color:var(--soft);font-weight:400;font-size:13px;margin-top:4px}
 .item time{font-variant-numeric:tabular-nums;font-size:13px;color:var(--soft)}
 .badge{font-size:12px;font-weight:600;padding:4px 10px;border-radius:20px;width:fit-content;background:#e6f7ef;color:#217754}
