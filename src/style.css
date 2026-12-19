@@ -208,7 +208,7 @@ footer>.site-stats{padding-bottom:18px}
 
 /* Homepage picks use the existing colour palette and never join the category grid. */
 .featured{padding-top:30px}
-:root:not([data-theme]) .featured[aria-busy=true]{display:none}
+.featured[aria-busy=true]:not([data-loading]){display:none}
 .featured-heading{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:4px 14px;margin-bottom:17px}
 .featured-heading>span,.featured-stats{font-size:13px;color:var(--muted)}
 .featured-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(12px,1.5vw,22px)}

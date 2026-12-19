@@ -122,6 +122,7 @@ function setFeatured(section:HTMLElement,items:HTMLAnchorElement[]){
   section.querySelector<HTMLElement>('.featured-list')!.replaceChildren(...items);
   section.hidden=!items.length;
   section.removeAttribute('aria-busy');
+  section.removeAttribute('data-loading');
 }
 
 function showFeatured(totals:Totals,snapshot:PlaySnapshot){
@@ -204,6 +205,8 @@ function showReads(nodes:HTMLElement[]){
   const headers:Record<string,string>={'X-Naiwa-Stats':pulse?'pulse':'visit'};
   if(article)headers['X-Naiwa-Article']=article;
   try{
+   // Only reveal placeholders once this module actually requests the first snapshot.
+   if(!slug&&!pulse)document.querySelector('.featured[aria-busy="true"]')?.setAttribute('data-loading','');
    const res=await fetch('/blog/reads',{
     credentials:'omit',cache:'no-store',mode:'same-origin',redirect:'error',
     headers,signal:AbortSignal.timeout(4000)
@@ -757,6 +760,7 @@ if (backTop instanceof HTMLButtonElement) {
 // Archive tabs
 function setupArchive(archive: HTMLElement) {
   const bar = archive.querySelector<HTMLElement>('.archive-bar')!;
+  const rail = bar.querySelector<HTMLElement>('.archive-rail')!;
   const tabs = bar.querySelector<HTMLElement>('.archive-tabs')!;
   const slider = tabs.querySelector<HTMLElement>('.archive-slider')!;
   const status = bar.querySelector<HTMLElement>('.archive-status')!;
@@ -775,6 +779,13 @@ function setupArchive(archive: HTMLElement) {
     slider.style.width = selected.offsetWidth + 'px';
     slider.style.transform = 'translateX(' + selected.offsetLeft + 'px)';
     slider.dataset.tone = selected.dataset.tone;
+    // Keep row-tag changes visible without scrolling the article vertically.
+    if (rail.scrollWidth > rail.clientWidth) {
+      const frame = rail.getBoundingClientRect();
+      const tab = selected.getBoundingClientRect();
+      if (tab.left < frame.left || tab.width > frame.width) rail.scrollLeft += tab.left - frame.left;
+      else if (tab.right > frame.right) rail.scrollLeft += tab.right - frame.right;
+    }
   }
   function filter(button: HTMLButtonElement, anchor?: HTMLElement) {
     const filterBy = button.dataset.filter!;
@@ -839,6 +850,7 @@ function setupArchive(archive: HTMLElement) {
   positionSlider();
   if (typeof ResizeObserver === 'function') {
     const observer = new ResizeObserver(positionSlider);
+    observer.observe(rail);
     for (const button of buttons) observer.observe(button);
   } else window.addEventListener('resize', positionSlider);
 }

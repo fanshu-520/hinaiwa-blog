@@ -41,8 +41,13 @@ function homeFixture(){
  const section=new Node(),list=new Node();
  section.busy=true;
  section.hidden=false;
+ section.loading=false;
+ section.setAttribute=name=>{if(name==='data-loading')section.loading=true};
  list.append('loading','loading','loading');
- section.removeAttribute=name=>{if(name==='aria-busy')section.busy=false};
+ section.removeAttribute=name=>{
+  if(name==='aria-busy')section.busy=false;
+  if(name==='data-loading')section.loading=false;
+ };
  section.matches=()=>false;
  section.querySelector=()=>list;
  const cards=['one','two','absent'].map(slug=>({
@@ -77,6 +82,28 @@ test('home reuses article links, keeps separate snapshot labels and hides unavai
  show({},{});assert.equal(section.hidden,true);assert.equal(list.children.length,0);
 });
 const flush=()=>new Promise(r=>setImmediate(r));
+test('theme alone cannot reveal placeholders before the first visible stats request',async()=>{
+ const css=readFileSync(new URL('../src/style.css', import.meta.url),'utf8');
+ const page=readFileSync(new URL('../src/pages/index.astro', import.meta.url),'utf8');
+ assert.match(css,/\.featured\[aria-busy=true\]:not\(\[data-loading\]\)\s*\{\s*display:none/);
+ assert.doesNotMatch(page,/<section[^>]*\bfeatured\b[^>]*data-loading/);
+ const {document,section}=homeFixture(),events={};
+ const listen=(name,cb)=>{events[name]=cb};
+ Object.assign(document,{visibilityState:'hidden',addEventListener:listen});
+ const context={document,AbortSignal,addEventListener:listen,showSite(){},
+  window:{setInterval(){}},clearInterval(){},clearTimeout(){},
+  fetch:async()=>({ok:true,json:async()=>({reads:{one:14}})})};
+ runInNewContext(featuredSource+'\n'+source,context);
+ context.showReads([]);
+ assert.equal(section.loading,false);
+ document.visibilityState='visible';
+ events.visibilitychange();
+ assert.equal(section.loading,true);
+ await flush();
+ assert.equal(section.loading,false);
+ assert.equal(section.busy,false);
+ assert.equal(section.hidden,false);
+});
 test('initial error or empty home stats settle once, later visits recover without reloading placeholders',async()=>{
  for(const initial of [null,{reads:{one:0},plays:{two:0}},new Error('offline')]){
   const {section,list,document}=homeFixture(),events={},panel={hidden:true};
@@ -91,8 +118,9 @@ test('initial error or empty home stats settle once, later visits recover withou
    }};
   runInNewContext(featuredSource+'\n'+source,context);
   context.showReads([]);
-  assert.equal(section.busy,true);assert.equal(list.children.length,3);
+  assert.equal(section.loading,true);assert.equal(section.busy,true);assert.equal(list.children.length,3);
   await flush();
+  assert.equal(section.loading,false);
   assert.equal(section.hidden,true);assert.equal(section.busy,false);
   assert.equal(list.children.length,0);
   response={reads:{one:22}};events.visibilitychange();

@@ -29,7 +29,15 @@ function fixture() {
     Object.assign(new Element({filter, tone:['all','coffee','signal','train'][i]}),
       {offsetLeft: 4 + 90 * i, offsetWidth: 86}));
   const tabs = new Element({}, {'.archive-slider': slider, 'button[data-filter]': buttons});
-  const bar = new Element({}, {'.archive-tabs': tabs, '.archive-status': status});
+  const rail = Object.assign(new Element(), {scrollWidth: 364, clientWidth: 364, scrollLeft: 0});
+  rail.getBoundingClientRect = () => ({left: 32, right: 32 + rail.clientWidth, width: rail.clientWidth});
+  for (const button of buttons) {
+    button.getBoundingClientRect = () => {
+      const left = 32 + button.offsetLeft - rail.scrollLeft;
+      return {left, right: left + button.offsetWidth, width: button.offsetWidth};
+    };
+  }
+  const bar = new Element({}, {'.archive-rail': rail, '.archive-tabs': tabs, '.archive-status': status});
   bar.hidden = true;
   bar.getBoundingClientRect = () => ({bottom: 76});
   const rows = [];
@@ -50,7 +58,7 @@ function fixture() {
   const archive = new Element({}, {'.archive-bar': bar, '#archive-list': list});
   const window = {addEventListener() {}, scrollBy: ({top}) => { scroll += top; }};
   runInNewContext(source + '\nsetupArchive(archive)', {archive, window});
-  return {buttons, slider, status, bar, sections, rows,
+  return {buttons, slider, status, bar, rail, sections, rows,
     tag: i => rows[i].querySelector('.archive-tag'),
     visible: () => rows.filter(x => !x.hidden).map(x => x.dataset.category),
     focus: () => focused, setScroll: value => { scroll = value; }, getScroll: () => scroll};
@@ -87,6 +95,24 @@ test('a row click keeps that article in view, a second click clears the filter',
   assert.equal(f.visible().length, 6);
   f.buttons[1].click();
   assert.equal(f.getScroll(), 0);
+});
+
+test('row tags reveal an offscreen filter in either direction without losing the article', () => {
+  const f = fixture();
+  f.rail.clientWidth = 180;
+  f.setScroll(300);
+  const position = f.rows[5].getBoundingClientRect().top;
+  const frame = f.rail.getBoundingClientRect();
+  for (const index of [3, 0]) {
+    const button = f.buttons[index];
+    const before = button.getBoundingClientRect();
+    assert.ok(before.right > frame.right || before.left < frame.left);
+    f.tag(5).click();
+    assert.equal(button.attrs['aria-pressed'], 'true');
+    const after = button.getBoundingClientRect();
+    assert.ok(after.left >= frame.left && after.right <= frame.right);
+    assert.equal(f.rows[5].getBoundingClientRect().top, position);
+  }
 });
 
 test('keyboard selection wraps in both directions and follows Home and End', () => {
