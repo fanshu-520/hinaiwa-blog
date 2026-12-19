@@ -50,8 +50,38 @@ function rows(type){
  if(type!=='all')return docs(type);
  const drafts=docs('draft');return [...drafts,...docs('live').filter(d=>!drafts.some(x=>x.id===d.id))]
 }
+function showSite(site){
+ const panel=document.querySelector('.site-stats');
+ if(!panel||!site||!['online','today','measured','total','estimate','initialReads','initialPlays'].every(k=>Number.isSafeInteger(site[k])&&site[k]>=0))return;
+ const n=x=>x.toLocaleString('zh-CN');
+ for(const node of panel.querySelectorAll('[data-stat]')){
+  const key=node.dataset.stat;
+  node.textContent=(key==='total'&&site.estimate?'约 ':'')+n(site[key]);
+ }
+ panel.querySelector('[data-estimated]').hidden=!site.estimate;
+ const history=site.estimate?'历史估算 '+n(site.estimate)+' 人次 = （抖音播放 '+n(site.initialPlays)+' + 博客阅读 '+n(site.initialReads)+'）÷ 2，按每人次看两篇、四舍五入估算，含站外观看。':'';
+ panel.querySelector('[data-breakdown]').textContent=history+'自 '+site.start+' 起，博客实测累计 '+n(site.measured)+' 人次。按香港时间每天全站去重，在线为近 2 分钟前台访客。';
+ panel.hidden=false
+}
+async function pollSite(){
+ if(!state||document.hidden||$('#desk').hidden||locked)return;
+ try{
+  const {site}=await api('stats');
+  if(!site)throw Error();
+  showSite(site)
+ }catch{$('.site-stats').hidden=true}
+}
+setInterval(pollSite,45000);
+document.addEventListener('visibilitychange',pollSite);
+function readership(d){
+ if(d.reads==null)return '';
+ const fmt=n=>n.toLocaleString('zh-CN');
+ if(d.plays==null)return '   ·   '+fmt(d.reads)+' 次阅读';
+ const approx=d.rounded?'约 ':'';
+ return '   ·   阅读与播放 '+approx+fmt(d.reads+d.plays)+'（博客 '+fmt(d.reads)+' · 抖音 '+approx+fmt(d.plays)+'）'
+}
 async function load(){
- state=await api('list');$('#site').href=state.site+'/blog/';
+ state=await api('list');showSite(state.siteStats);$('#site').href=state.site+'/blog/';
  for(const b of all('nav button span'))b.textContent=rows(b.parentNode.dataset.page).length;
  render()
 }
@@ -63,7 +93,7 @@ function select(p){
 function render(){
  const items=$('#items');items.replaceChildren();$('#heading').textContent=titles[page];
  $('#tools').hidden=page==='history';
- $('#sub').textContent=({all:docs('live').length+' 篇已发布，'+docs('draft').length+' 篇草稿',live:'累计阅读数按香港时间每天去重，刷新可查看最新数字',draft:'仅自己可见，发布后才会公开',trash:'可恢复到草稿箱',history:'可恢复整个博客，现有草稿不会改变'})[page];
+ $('#sub').textContent=({all:docs('live').length+' 篇已发布，'+docs('draft').length+' 篇草稿',live:'博客阅读每天去重'+(state.playsAsOf?' · 抖音播放量截至 '+state.playsAsOf:''),draft:'仅自己可见，发布后才会公开',trash:'可恢复到草稿箱',history:'可恢复整个博客，现有草稿不会改变'})[page];
  if(page==='history'){
   for(const h of state.history){
    const row=make('div','item history'),label=make('div'),n=h.id;
@@ -81,7 +111,7 @@ function render(){
  const cols=make('div','columns');for(const text of ['文章','状态','文章日期','操作'])cols.append(make('span','',text));items.append(cols);
  for(const d of list){
   const row=make('div','item'),b=make('button','doc'),img=make('img'),label=make('div'),actions=make('div','actions');
-  img.src='/'+d.cover+'.png';img.alt='';label.append(make('b','',d.title||'未命名草稿'),make('small','',d.category+'   ·   '+d.size+' 字'+(d.reads==null?'':'   ·   '+d.reads.toLocaleString('zh-CN')+' 次阅读')));b.append(img,label);
+  img.src='/'+d.cover+'.png';img.alt='';label.append(make('b','',d.title||'未命名草稿'),make('small','',d.category+'   ·   '+d.size+' 字'+readership(d)));b.append(img,label);
   const restore=async()=>{if(await dialog('恢复草稿？',d.title,'恢复'))await operation('restore',d,'已恢复到草稿箱')};
   const open=async()=>{
    if(d.state==='trash')return restore();

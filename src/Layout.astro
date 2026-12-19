@@ -21,7 +21,7 @@ const links=[['首页','/blog/'],['归档','/blog/archive/'],['关于','/blog/ab
 <link rel="icon" type="image/svg+xml" href="/blog/naiwa.svg"/>
 <link rel="alternate" type="application/rss+xml" title="奶娃的博客" href="/blog/rss.xml"/>
 <script is:inline src="/blog/theme.js?v=1"></script>
-<script is:inline type="module" src="/blog/ui.js?v=7"></script>
+<script is:inline type="module" src="/blog/ui.js?v=8"></script>
 </head>
 <body class:list={{home:tab==='首页'}}>
 <a class="skip" href="#main">跳到正文</a>
@@ -54,7 +54,14 @@ const links=[['首页','/blog/'],['归档','/blog/archive/'],['关于','/blog/ab
 </div>
 </div></header>
 <main id="main"><slot/></main>
-<footer class="wrap"><span>hinaiwa版权所有</span><a href="/">返回导航站 ↗</a><a href="#main">回到顶部 ↑</a></footer>
+<footer class="wrap"><details class="site-stats" hidden>
+<summary title="查看统计口径与历史估算">
+<span>当前在线 <b data-stat="online"></b></span>
+<span>今日访客 <b data-stat="today"></b></span>
+<span>累计人次<small data-estimated>（含估算）</small> <b data-stat="total"></b></span>
+</summary>
+<p data-breakdown></p>
+</details><span>hinaiwa版权所有</span><a href="/">返回导航站 ↗</a><a href="#main">回到顶部 ↑</a></footer>
 <dialog aria-label="搜索文章"><div class="row"><input type="search" autofocus placeholder="搜索标题、分类或摘要" aria-label="搜索标题、分类或摘要" maxlength="80"/><button id="close" aria-label="关闭搜索">×</button></div>
 <div class="results">{posts.map(p=><a href={p.href} data-info={p.summary}><small>{p.category}</small>{p.title}</a>)}<p role="status" hidden>没有找到文章，换个关键词试试。</p></div>
 </dialog>

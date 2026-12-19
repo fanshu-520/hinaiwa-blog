@@ -71,10 +71,10 @@ app.post('/image',{bodyLimit:IMAGE_LIMIT},async(req,reply)=>{
  }catch{return reply.code(400).send({error:'请上传 8 MB、3200 万像素以内的静态 JPG、PNG 或 WebP 图片。'})}finally{active--}
 });
 // A fixed read-only request. No browser headers or session tokens are forwarded.
-function readTotals(){
+function readTotals(mode='summary'){
  return new Promise(resolve=>{
   const req=httpGet({socketPath:'/run/naiwa-count/reads.sock',path:'/blog/reads',
-   agent:false,signal:AbortSignal.timeout(500)},res=>{
+   headers:{'X-Naiwa-Stats':mode},agent:false,signal:AbortSignal.timeout(900)},res=>{
    let body='';res.setEncoding('utf8');
    res.on('error',()=>resolve(null));
    res.on('data',chunk=>{body+=chunk;if(body.length>262144)res.destroy(new Error('oversize'))});
@@ -92,6 +92,7 @@ app.post('/api',async(req,reply)=>{
  if(active>=3)return reply.code(429).send({error:'有操作正在进行，请稍后重试。'});
  active++;
  try{
+  if(req.body.action==='stats')return reply.send({site:await readTotals('status')});
   const data=await new Promise((resolve,reject)=>{
    const proc=spawn('/usr/bin/python3',['-I','-X','utf8',base+'bridge.py'],{cwd:base,env:{HOME:homedir(),PATH:'/usr/bin:/bin',LANG:'C.UTF-8'},stdio:['pipe','pipe','ignore'],timeout:110000});
    let s='';proc.stdout.setEncoding('utf8');proc.stdout.on('data',chunk=>s+=chunk);
@@ -99,10 +100,18 @@ app.post('/api',async(req,reply)=>{
    proc.stdin.end(JSON.stringify(req.body));
   });
   if(req.body.action==='list'&&Array.isArray(data.docs)){
-   const totals=await readTotals();
+   const report=await readTotals();
+   const totals=typeof report?.reads==='object'?report.reads:report;
+   data.siteStats=report?.site??null;
+   data.playsAsOf=report?.asOf??null;
    for(const d of data.docs){
     const count=totals?.[d.id];
-    if(d.state!=='trash'&&Number.isSafeInteger(count)&&count>=0)d.reads=count
+    if(d.state==='trash'||!Number.isSafeInteger(count)||count<0)continue;
+    d.reads=count;
+    const plays=report?.plays?.[d.id];
+    if(Number.isSafeInteger(plays)&&plays>=0&&Number.isSafeInteger(count+plays)){
+     d.plays=plays;d.rounded=report.rounded?.includes(d.id)===true
+    }
    }
   }
   return reply.code(data.error?409:200).send(data)

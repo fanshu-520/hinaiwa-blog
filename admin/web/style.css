@@ -78,3 +78,23 @@ dialog::backdrop{background:#101b3e70;backdrop-filter:blur(4px)}dialog h2{font-s
 #bar{top:112px;gap:1px}#bar button{padding:7px}.split #edit,.columns,.item time{display:none}#paper.split #preview{height:calc(100svh - 112px)}#title{font-size:27px}
 .item{grid-template-columns:minmax(0,1fr) auto auto;gap:6px}.doc img{width:65px}.doc b{font-size:14px}.doc small{font-size:11px}.badge{font-size:11px;padding:3px 7px}}
 @media(max-width:540px){.item{grid-template-columns:1fr auto;padding:15px 12px;row-gap:9px}.doc{grid-column:1/-1}.doc img{width:80px}.badge{grid-row:2}.actions button{padding:6px 10px}.history{display:flex}.history button{padding:5px 10px;white-space:nowrap}main header{font-size:12px}.private{font-size:11px}.search{width:60%}kbd{display:none}nav button{padding:6px 7px;font-size:12px}.heading svg{width:16px}.heading .row{gap:5px}.heading button{font-size:13px}#status{max-width:100px;font-size:11px}#bar span{display:none}.heading h1{font-size:22px}}
+
+.site-stats{font-size:14px;font-variant-numeric:tabular-nums;color:var(--soft)}
+.site-stats summary{display:flex;align-items:center;gap:10px 30px;cursor:pointer;list-style:none;flex-wrap:wrap}
+.site-stats summary::-webkit-details-marker{display:none}
+.site-stats summary span{margin:0;display:inline-flex;align-items:center;white-space:nowrap;gap:0}
+.site-stats summary span:first-child:before{content:"";width:7px;height:7px;border-radius:50%;background:#28bd91;box-shadow:0 0 0 4px #28bd9120;margin:0 10px 0 4px}
+.site-stats b{font-size:1.12em;font-weight:600;margin-left:8px;color:var(--ink)}
+.site-stats small{font-size:.85em}
+.site-stats summary span:last-child:after{content:"";margin:-3px 4px 0 12px;width:6px;height:6px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}
+.site-stats[open] summary span:last-child:after{transform:rotate(225deg);margin-top:3px}
+.site-stats p{margin:12px 0 0;font-size:13px;line-height:1.9;max-width:62em}
+@media(max-width:670px){
+ .site-stats{font-size:12px}
+ .site-stats summary{gap:12px 20px}
+ .site-stats summary span:last-child{flex-basis:100%}
+ .site-stats summary span:last-child:after{margin-left:auto}
+}
+.site-stats{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px 22px;margin:25px 0 0}
+.site-stats:not([hidden])+.heading{margin:25px 0}
+.site-stats b{color:var(--blue)}

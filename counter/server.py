@@ -1,4 +1,4 @@
-"""First-party article totals. One serial writer behind the local reverse proxy."""
+"""First-party article and visit totals. One serial writer behind the local reverse proxy."""
 import datetime
 import hmac
 import ipaddress
@@ -9,6 +9,7 @@ import secrets
 import socketserver
 import sqlite3
 import time
+from collections import OrderedDict
 from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -73,8 +74,25 @@ def visitor(headers):
     return ip.packed, (browser + "/" + system).encode("ascii")
 
 
+def snapshot(path):
+    """Local absolute counts, never added to the article ledger."""
+    if not path.exists():
+        return {}, set(), None
+    data = json.loads(path.read_text(encoding="utf-8"))
+    stamp = datetime.date.fromisoformat(data["date"]).isoformat()
+    plays = data["plays"]
+    rounded = set(data.get("rounded", []))
+    if not isinstance(plays, dict) or not rounded.issubset(plays) or any(
+        not SLUG.fullmatch(k) or k in RESERVED or type(n) is not int or not 0 <= n <= 10**12
+        for k, n in plays.items()
+    ) or sum(plays.values()) > 10**14:
+        raise ValueError("Invalid play counts")
+    return plays, rounded, stamp
+
+
 class Counter:
-    def __init__(self, path, clock=today):
+    def __init__(self, path, clock=today, media=None):
+        self.plays, self.rounded, self.as_of = media or ({}, set(), None)
         self.clock = clock
         self.db = sqlite3.connect(path, timeout=2)
         self.db.executescript("""
@@ -86,9 +104,20 @@ class Counter:
                                              day TEXT NOT NULL, secret BLOB NOT NULL);
             CREATE TABLE IF NOT EXISTS seen(token BLOB PRIMARY KEY) WITHOUT ROWID;
             CREATE TABLE IF NOT EXISTS totals(slug TEXT PRIMARY KEY, n INTEGER NOT NULL);
+            CREATE TABLE IF NOT EXISTS site_seen(token BLOB PRIMARY KEY) WITHOUT ROWID;
+            CREATE TABLE IF NOT EXISTS site(id INTEGER PRIMARY KEY CHECK(id=1),
+                measured INTEGER NOT NULL, start TEXT NOT NULL,
+                initial_reads INTEGER NOT NULL, initial_plays INTEGER NOT NULL);
         """)
         self.day = None
         self.rotate()
+
+    def begin(self, slugs):
+        # Freeze once before accepting traffic. Restarts and edits never rebase.
+        with self.db:
+            self.db.execute("INSERT OR IGNORE INTO site VALUES(1,0,?,?,?)", (
+                self.clock(), sum(self.totals(slugs).values()),
+                sum(self.plays.get(s, 0) for s in slugs)))
 
     def rotate(self):
         day = self.clock()
@@ -101,21 +130,61 @@ class Counter:
             secret = secrets.token_bytes(32)
             with self.db:
                 self.db.execute("DELETE FROM seen")
+                self.db.execute("DELETE FROM site_seen")
                 self.db.execute("REPLACE INTO epoch VALUES(1,?,?)", (day, secret))
         self.day, self.secret = day, secret
         self.window, self.buckets = None, {}
 
-    def record(self, slug, identity):
-        self.rotate()
-        address, family = identity
+        self.active = OrderedDict()
+        self.unique = self.db.execute("SELECT COUNT(*) FROM site_seen").fetchone()[0]
+
+    def allowed(self, address, scope):
         window = int(time.monotonic() // 60)
         if window != self.window:
             self.window, self.buckets = window, {}
-        key = hmac.digest(self.secret, b"limit\0" + address, "sha256")
+        key = hmac.digest(self.secret, b"limit\0" + scope + address, "sha256")
         attempts = self.buckets.get(key, 0)
         if attempts >= 60 or (not attempts and len(self.buckets) >= 32768):
             return
         self.buckets[key] = attempts + 1
+        return True
+
+    def expire(self):
+        cutoff = time.monotonic() - 120
+        while self.active and next(iter(self.active.values())) <= cutoff:
+            self.active.popitem(last=False)
+
+    def visit(self, identity):
+        self.rotate()
+        address, family = identity
+        if not self.allowed(address, b"site"):
+            return
+        message = b"site\0" + address.hex().encode("ascii") + b"\0" + family
+        token = hmac.digest(self.secret, message, "sha256")
+        self.expire()
+        if token not in self.active:
+            with self.db:
+                fresh = self.db.execute("INSERT OR IGNORE INTO site_seen VALUES(?)", (token,)).rowcount
+                if fresh and not self.db.execute("UPDATE site SET measured=measured+1 WHERE id=1").rowcount:
+                    raise RuntimeError("Site counter not initialized")
+            self.unique += fresh
+        self.active[token] = time.monotonic()
+        self.active.move_to_end(token)
+
+    def stats(self):
+        self.rotate()
+        self.expire()
+        measured, start, reads, plays = self.db.execute(
+            "SELECT measured,start,initial_reads,initial_plays FROM site WHERE id=1").fetchone()
+        estimate = (reads + plays + 1) // 2 if plays else 0
+        return dict(online=len(self.active), today=self.unique, measured=measured, start=start,
+                    initialReads=reads, initialPlays=plays, estimate=estimate, total=estimate + measured)
+
+    def record(self, slug, identity):
+        self.rotate()
+        address, family = identity
+        if not self.allowed(address, b"article"):
+            return
         message = b"article\0" + slug.encode("ascii") + b"\0" + address.hex().encode("ascii") + b"\0" + family
         token = hmac.digest(self.secret, message, "sha256")
         with self.db:
@@ -140,6 +209,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", "application/json")
         self.send_header("Cache-Control", "private, no-store")
         self.send_header("CDN-Cache-Control", "no-store")
+        self.send_header("Vary", "X-Naiwa-Stats, X-Naiwa-Article")
         self.send_header("X-Robots-Tag", "noindex, nofollow")
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Connection", "close")
@@ -157,15 +227,32 @@ class Handler(BaseHTTPRequestHandler):
             return self.respond(400)
         counter = self.server.counter
         try:
-            slugs = published(self.server.root)
+            modes = self.headers.get_all("X-Naiwa-Stats", [])
             requested = self.headers.get_all("X-Naiwa-Article", [])
-            if requested and self.command == "GET":
-                if len(requested) != 1 or requested[0] not in slugs:
-                    return self.respond(404)
+            if modes and (len(modes) != 1 or modes[0] not in {"summary", "visit", "pulse", "status"}):
+                return self.respond(400)
+            mode = modes[0] if modes else ""
+            if requested and mode and mode != "visit":
+                return self.respond(400)
+            writing = self.command == "GET"
+            brief = mode in {"pulse", "status"}
+            slugs = set() if brief else published(self.server.root)
+            if requested and writing and (len(requested) != 1 or requested[0] not in slugs):
+                return self.respond(404)
+            if writing and (requested or mode in {"visit", "pulse"}):
                 identity = visitor(self.headers)
                 if identity:
-                    counter.record(requested[0], identity)
-            data = counter.totals(slugs)
+                    if mode:
+                        counter.visit(identity)
+                    if requested:
+                        counter.record(requested[0], identity)
+            if brief:
+                data = counter.stats()
+            else:
+                data = counter.totals(slugs)
+                if mode:
+                    data = dict(reads=data, plays={k: counter.plays[k] for k in slugs & counter.plays.keys()},
+                                rounded=sorted(slugs & counter.rounded), asOf=counter.as_of, site=counter.stats())
         except (sqlite3.Error, OSError, RuntimeError):
             return self.respond(503)
         self.respond(200, data)
@@ -178,6 +265,7 @@ class Server(socketserver.UnixStreamServer):
 
     def service_actions(self):
         self.counter.rotate()
+        self.counter.expire()
 
     def handle_error(self, request, client_address):
         pass
@@ -189,6 +277,8 @@ if __name__ == "__main__":
     socket.unlink(missing_ok=True)
     with Server(str(socket), Handler) as server:
         server.root = Path(os.environ["BLOG_PUBLIC"])
-        server.counter = Counter(Path(os.environ["STATE_DIRECTORY"]) / "reads.sqlite3")
+        server.counter = Counter(Path(os.environ["STATE_DIRECTORY"]) / "reads.sqlite3",
+                                 media=snapshot(Path(__file__).with_name("plays.json")))
+        server.counter.begin(published(server.root))
         socket.chmod(0o660)
         server.serve_forever(poll_interval=0.5)

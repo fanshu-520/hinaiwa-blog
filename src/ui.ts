@@ -64,53 +64,83 @@ function orderRelated(totals:Record<string,unknown>){
     list.replaceChildren(...ranked);
   }
 }
-// Browsing a list only reads totals. A foreground article may also qualify as a view.
+function showSite(site:Record<string,number|string>){
+ const panel=document.querySelector<HTMLElement>('.site-stats');
+ if(!panel||!site||!['online','today','measured','total','estimate','initialReads','initialPlays'].every(k=>Number.isSafeInteger(site[k])&&Number(site[k])>=0))return;
+ const n=(x:string|number)=>Number(x).toLocaleString('zh-CN');
+ for(const node of panel.querySelectorAll<HTMLElement>('[data-stat]')){
+  const key=node.dataset.stat!;
+  node.textContent=(key==='total'&&site.estimate?'约 ':'')+n(site[key]);
+ }
+ panel.querySelector<HTMLElement>('[data-estimated]')!.hidden=!site.estimate;
+ const history=site.estimate?'历史估算 '+n(site.estimate)+' 人次 = （抖音播放 '+n(site.initialPlays)+' + 博客阅读 '+n(site.initialReads)+'）÷ 2，按每人次看两篇、四舍五入估算，含站外观看。':'';
+ panel.querySelector('[data-breakdown]')!.textContent=history+'自 '+site.start+' 起，博客实测累计 '+n(site.measured)+' 人次。按香港时间每天全站去重，在线为近 2 分钟前台访客。';
+ panel.hidden=false
+}
+
+// Only visible pages send a heartbeat. The old flat response still works during a rollout.
 function showReads(nodes:HTMLElement[]){
  const slug=nodes.find(n=>n.dataset.detail==='yes')?.dataset.reads;
  const format=new Intl.NumberFormat('zh-CN');
- let sequence=0, timer=0, recorded=false, ranked=false;
- async function refresh(article?:string){
+ let sequence=0,timer=0,heartbeat=0,recorded=false,ranked=false;
+ async function refresh(article?:string,pulse=false){
+  if(document.visibilityState!=='visible')return;
   const current=++sequence;
+  const headers:Record<string,string>={'X-Naiwa-Stats':pulse?'pulse':'visit'};
+  if(article)headers['X-Naiwa-Article']=article;
   try{
    const res=await fetch('/blog/reads',{
     credentials:'omit',cache:'no-store',mode:'same-origin',redirect:'error',
-    headers:article?{'X-Naiwa-Article':article}:{},signal:AbortSignal.timeout(4000)
+    headers,signal:AbortSignal.timeout(4000)
    });
-   if(!res.ok)return;
-   const totals=await res.json();
-   if(current!==sequence||!totals||typeof totals!=='object')return;
+   if(!res.ok)throw Error();
+   const data=await res.json();
+   if(current!==sequence||!data||typeof data!=='object')return;
+   if(pulse){showSite(data);return}
+   showSite(data.site);
+   const totals=typeof data.reads==='object'?data.reads:data;
    if(slug&&!ranked){
     orderRelated(totals);
     ranked=true
    }
    for(const node of nodes){
-    const count=totals[node.dataset.reads!];
+    const key=node.dataset.reads!, count=totals[key], plays=data.plays?.[key];
     if(!Number.isSafeInteger(count)||count<0)continue;
+    const both=Number.isSafeInteger(plays)&&plays>=0&&Number.isSafeInteger(count+plays);
+    const approx=both&&data.rounded?.includes(key)?'约 ':'';
     const number=format.format(count);
-    node.querySelector('span')!.textContent=number+(node.dataset.detail?' 次阅读':'');
-    node.setAttribute('aria-label',number+' 次阅读');
-    node.title=number+' 次阅读 · 每篇每天去重，详见「关于」';
+    const label=both?'阅读与播放 '+approx+format.format(count+plays):number+' 次阅读';
+    const split=node.querySelector('small')!;
+    split.hidden=!both;
+    split.textContent=both?'博客 '+number+' · 抖音 '+approx+format.format(plays):'';
+    node.querySelector('span')!.textContent=label;
+    node.setAttribute('aria-label',both?label+'，'+split.textContent:label);
+    node.title=both?split.textContent+'（'+data.asOf+' 快照）':label+' · 每篇每天去重，详见「关于」';
     node.hidden=false
    }
-  }catch{/* A statistics outage must not affect reading. */}
+  }catch{
+   if(current===sequence)el('.site-stats').hidden=true
+  }
  }
- function stop(){clearTimeout(timer)}
+ function stop(){clearTimeout(timer);clearInterval(heartbeat)}
  function schedule(){
   stop();
-  if(!slug||recorded||document.visibilityState!=='visible')return;
+  if(document.visibilityState!=='visible')return;
+  void refresh();
+  heartbeat=window.setInterval(()=>void refresh(undefined,!el('.site-stats').hidden),45000);
+  if(!slug||recorded)return;
   timer=window.setTimeout(()=>{
    if(document.visibilityState!=='visible')return;
    recorded=true;
    void refresh(slug)
   },5000)
  }
- if(slug)document.addEventListener('visibilitychange',schedule);
+ document.addEventListener('visibilitychange',schedule);
  addEventListener('pagehide',stop);
- addEventListener('pageshow',e=>{if(e.persisted){recorded=false;void refresh();schedule()}});
- void refresh();schedule()
+ addEventListener('pageshow',e=>{if(e.persisted){recorded=false;schedule()}});
+ schedule()
 }
-const readNodes=all('[data-reads]');
-if(readNodes.length)showReads(readNodes);
+showReads(all('[data-reads]'));
 
 const minute=60_000, hour=60*minute;
 function editLabel(age:number){

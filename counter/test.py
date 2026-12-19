@@ -9,7 +9,7 @@ import threading
 import unittest
 from pathlib import Path
 
-from server import Counter, Handler, HK, Server
+from server import Counter, Handler, HK, Server, snapshot
 
 
 class Checks(unittest.TestCase):
@@ -35,7 +35,9 @@ class Checks(unittest.TestCase):
     def start(self):
         # Create SQLite connection in the single serving thread, just as in production.
         def run():
-            self.server.counter = Counter(self.path, lambda: self.day)
+            self.server.counter = Counter(self.path, lambda: self.day,
+                                          ({"one": 100, "draft": 321}, {"one"}, self.day))
+            self.server.counter.begin({"one", "two"})
             try:
                 self.server.serve_forever(poll_interval=0.02)
             finally:
@@ -131,6 +133,92 @@ class Checks(unittest.TestCase):
         c.db.execute("DROP TRIGGER fail")
         c.record("two", who)
         self.assertEqual(c.totals(["two"]), {"two": 2})
+
+    def test_site_http(self):
+        self.start()
+        def get(mode, **more):
+            return self.call(**{"X-Naiwa-Stats": mode}, **more)
+        summary = get("summary")
+        self.assertEqual(summary["plays"], {"one": 100})
+        self.assertEqual(summary["rounded"], ["one"])
+        self.assertEqual(summary["site"]["total"], 50)
+        self.assertEqual(summary["site"]["today"], 0)
+        get("visit", method="HEAD")
+        get("visit", **{"User-Agent": "HeadlessChrome/130"})
+        get("pulse", **{"Sec-Fetch-Site": "cross-site"})
+        get("visit", **{"Purpose": "prefetch"})
+        get("visit", **{"CF-Connecting-IP": ""})
+        get("unknown", status=400)
+        get("summary", slug="one", status=400)
+        self.assertEqual(get("status")["measured"], 0)
+        with concurrent.futures.ThreadPoolExecutor(max_workers=10) as pool:
+            for s in pool.map(get, ["pulse"] * 32):
+                self.assertEqual((s["online"], s["today"], s["total"]), (1, 1, 51))
+        self.assertEqual(get("visit", slug="one")["reads"]["one"], 1)
+        self.assertEqual(get("visit", slug="two")["reads"]["two"], 1)
+        self.assertEqual(self.call(), {"one": 1, "two": 1})
+        self.assertEqual(get("status")["measured"], 1)
+        self.assertEqual(get("pulse", **{"CF-Connecting-IP": "192.0.2.31"})["total"], 52)
+        (self.page / "one").rename(self.page.parent / "withdrawn")
+        self.assertEqual(get("summary")["plays"], {})
+        self.assertEqual(get("summary")["rounded"], [])
+        for marker in [self.ip.encode(), b"Mozilla", b"firefox"]:
+            self.assertNotIn(marker, self.path.read_bytes())
+
+    def test_site_window_and_history(self):
+        from unittest.mock import patch
+        c = self.counter
+        who = (b"abcd", b"other")
+        c.record("one", who)
+        c.plays = {"one": 100, "draft": 70}
+        c.begin({"one"})
+        self.assertEqual(c.stats()["estimate"], 51)
+        with patch("server.time.monotonic") as clock:
+            clock.return_value = 0
+            c.visit(who)
+            clock.return_value = 119
+            self.assertEqual(c.stats()["online"], 1)
+            c.visit(who)
+            clock.return_value = 239
+            self.assertEqual(c.stats()["online"], 0)
+            c.visit(who)
+            self.assertEqual(c.stats()["today"], 1)
+        c.record("two", who)
+        c.db.close()
+        c = Counter(self.path, lambda: self.day)
+        self.addCleanup(c.db.close)
+        c.begin({"one", "two"})
+        c.visit(who)
+        self.assertEqual(c.stats()["total"], 52)
+        self.assertEqual(c.stats()["initialReads"], 1)
+        self.day = "2026-01-02"
+        self.assertEqual(c.stats()["today"], 0)
+        self.assertEqual(c.stats()["online"], 0)
+        c.visit(who)
+        self.assertEqual(c.stats()["total"], 53)
+        self.assertEqual(c.stats()["measured"], 2)
+
+    def test_site_rollback(self):
+        import sqlite3
+        c = self.counter
+        c.begin({"one"})
+        c.db.execute("CREATE TRIGGER fail BEFORE UPDATE ON site BEGIN SELECT RAISE(ABORT,'test'); END")
+        with self.assertRaises(sqlite3.IntegrityError):
+            c.visit((b"abcd", b"other"))
+        self.assertEqual(c.stats()["today"], 0)
+        c.db.execute("DROP TRIGGER fail")
+        c.visit((b"abcd", b"other"))
+        self.assertEqual(c.stats()["total"], 1)
+
+    def test_snapshot(self):
+        path = self.path.parent / "plays.json"
+        self.assertEqual(snapshot(path), ({}, set(), None))
+        for plays in [{"one": True}, {"draft": -5}, {"../one": 8}, {"two": 3.3}]:
+            path.write_text(json.dumps(dict(plays=plays, date=self.day)))
+            with self.assertRaises(ValueError):
+                snapshot(path)
+        path.write_text(json.dumps(dict(plays={"one": 0}, date=self.day)))
+        self.assertEqual(snapshot(path), ({"one": 0}, set(), self.day))
 
     def test_budget(self):
         from unittest.mock import patch

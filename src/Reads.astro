@@ -3,5 +3,5 @@ const {slug,detail=false}=Astro.props;
 ---
 <span class="reads" data-reads={slug} data-detail={detail?'yes':undefined} hidden>
 <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 12S5.5 5 12 5s10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
-<span></span>
+<span></span><small hidden></small>
 </span>
