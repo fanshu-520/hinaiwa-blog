@@ -22,6 +22,7 @@ __pycache__/
 /admin/web/bundle.js
 /media-used.json
 /public/media/
+/src/covers.json
 
 # 本地备份、发布记录及草稿留在 Git 之外。
 /archives/

@@ -28,20 +28,49 @@ http://:8080 {
   @blogContent path /blog/*
   @outside not path /blog/*
   header @outside Content-Security-Policy "default-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'; script-src 'self'; script-src-attr 'none'; style-src 'self'; img-src 'self'; connect-src 'none'; font-src 'none'; frame-src 'none'; frame-ancestors 'none'; worker-src 'none'; require-trusted-types-for 'script'; trusted-types 'none'; upgrade-insecure-requests"
-  header @blogContent Content-Security-Policy "default-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'; script-src 'self'; script-src-attr 'none'; style-src 'self'; img-src 'self'; connect-src 'self'; font-src 'none'; frame-src 'none'; frame-ancestors 'none'; worker-src 'none'; require-trusted-types-for 'script'; trusted-types 'none'; upgrade-insecure-requests"
+  header @blogContent Content-Security-Policy "default-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'; script-src 'self' https://challenges.cloudflare.com; script-src-attr 'none'; style-src 'self'; img-src 'self'; connect-src 'self'; font-src 'none'; frame-src https://challenges.cloudflare.com https://www.youtube-nocookie.com https://player.bilibili.com https://open.douyin.com; frame-ancestors 'none'; worker-src 'none'; require-trusted-types-for 'script'; trusted-types naiwa-turnstile; upgrade-insecure-requests"
   @www host www.example.org
   @main host example.org
   @write not method GET HEAD
   @art path /assets/*
-  @pages path / /robots.txt /index.html /blog/*
+  @pages {
+    path / /robots.txt /index.html /blog/*
+    not path /blog/reads
+  }
   @blog path /blog
   @files path / /robots.txt /index.html /main.css /shortcuts.css /main.js /shortcuts.js /assets/harbour.webp /assets/harbour-day.webp /assets/naiwa.svg /assets/hi.svg /assets/icons.svg
+  @discussion {
+    host example.org
+    path /blog/discussion
+    method GET POST
+  }
   route {
+    route @discussion {
+      request_body {
+        max_size 16KB
+      }
+      header >Cache-Control "private, no-store"
+      header >CDN-Cache-Control "no-store"
+      reverse_proxy unix//run/naiwa-discussion/api.sock {
+        header_up -Cookie
+        header_up -Authorization
+        header_up -Proxy-Authorization
+        header_up -Cf-Access-*
+        header_up -Referer
+        header_up -X-Forwarded-For
+        transport http {
+          dial_timeout 1s
+          response_header_timeout 12s
+          keepalive off
+        }
+      }
+    }
     respond @write 405
     redir @www https://example.org{uri} 301
     handle @main {
       redir @blog /blog/ 308
-      header @pages Cache-Control "public, max-age=0, must-revalidate, no-transform"
+      # Caddy does not compress a response that already says no-transform. ">" adds the header after compression.
+      header @pages >Cache-Control "public, max-age=0, must-revalidate, no-transform"
       header @art Cache-Control "public, max-age=86400"
       encode zstd gzip
       route @metrics {

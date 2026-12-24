@@ -7,6 +7,9 @@
 | Astro、Fastify、markdown-it、parse5 | 静态站、管理服务、Markdown 与构建检查 | MIT |
 | Highlight.js | 代码高亮 | BSD-3-Clause |
 | Sharp | WebP 转换 | Apache-2.0 |
+| Mediabunny | 校验私人视频的容器与轨道 | MPL-2.0 |
+| range-parser | 解析私人视频播放的 HTTP Range 请求 | MIT |
+| FingerprintJS | 在读者提交评论时，本地计算浏览器特征摘要用于限流 | MIT |
 | yaml | 文章元数据解析 | ISC |
 | Tiptap（core、starter-kit、pm、markdown、extension-image、extension-table） | 写作台编辑器 | MIT |
 | DOMPurify | 预览内容清理 | MPL-2.0 OR Apache-2.0 |

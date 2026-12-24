@@ -5,6 +5,7 @@ import sys, tempfile, urllib.request, zipfile
 from pathlib import Path
 from zoneinfo import ZoneInfo
 import yaml
+from catalog import article_art, base_cover, categories, read_map, uploaded_art
 from validation import check_config, check_slug, local_opener, require
 BASE=Path(__file__).resolve().parent
 ENGINE=BASE.parent
@@ -48,15 +49,17 @@ def read(p):
     meta=yaml.safe_load(m[1])
     require(isinstance(meta,dict) and not meta.get('draft'),'请将未发布的文章移至私有草稿目录。')
     return {**{k:str(meta[k]) for k in FIELDS},'body':m[2].rstrip('\n'),
+            **({'coverChoice':meta['coverChoice']} if 'coverChoice' in meta else {}),
             'aiGenerated':meta.get('aiGenerated') is True,'updatedAt':str(meta.get('updatedAt') or '')}
 def pack(d):
-    fields=FIELDS+tuple(k for k in ('aiGenerated','updatedAt') if d.get(k))
+    fields=FIELDS+tuple(k for k in ('coverChoice','aiGenerated','updatedAt') if d.get(k))
     return '---\n'+''.join(k+': '+json.dumps(d[k],ensure_ascii=False)+'\n' for k in fields)+'---\n'+d['body'].rstrip('\n')+'\n'
 def inherit_info(d,source):
     # Metadata belongs to this article. Never take it from the editor form.
     if not source.is_file():return d
     old=read(source)
-    same=all(d[k]==old[k] for k in FIELDS) and d['body'].rstrip('\n')==old['body']
+    if 'coverChoice' not in d and 'coverChoice' in old:d={**d,'coverChoice':old['coverChoice']}
+    same=all(d.get(k)==old.get(k) for k in (*FIELDS,'coverChoice')) and d['body'].rstrip('\n')==old['body']
     return {**d,'aiGenerated':old['aiGenerated'],'updatedAt':old['updatedAt'] if same else ''}
 def summary(s):
     x=re.sub(r'\x60{3}[\s\S]*?\x60{3}|~~~[\s\S]*?~~~',' ',s)
@@ -68,6 +71,8 @@ def draft(path,d):
     write(path,pack(d))
 def listing(folder):return sorted(folder.glob('*.md'),key=lambda p:p.stat().st_mtime_ns,reverse=True)
 def secretcheck(text):
+    require(not re.search(r'/blog/media/[0-9a-f]{64}\.(?:mp4|webm)',text,re.I),
+            '本地视频仅限私人预览，请先把视频换成公开平台链接。')
     if re.search(r'(?i)-----BEGIN [A-Z ]*PRIVATE KEY-----|github_pat_[\w]{20,}|gh[pousr]_[a-z0-9]{25,}|AKIA[A-Z0-9]{16}|(?:api[_-]?key|authorization|access[_-]?token|password|secret)\s*[:=]\s*["\x27]?[^\s"\x27]{10,}|(?:vless|ss|anytls|trojan)://|https?://[^/\s]+:[^/@\s]+@',text):
         raise ValueError('发现疑似密钥、密码或私人连接。请先脱敏，草稿仍保留。')
 def codeblock(text,lang):
@@ -129,12 +134,31 @@ def switch(v):
 def runbuild(folder,posts):
     for f in ('astro.config.mjs','package.json','tsconfig.json'):shutil.copy2(ENGINE/f,folder/f)
     for f in ('public','scripts','src'):
-        ignore=shutil.ignore_patterns('media') if f=='public' else shutil.ignore_patterns('posts')
+        ignore=shutil.ignore_patterns('media') if f=='public' else shutil.ignore_patterns('posts','covers.json')
         shutil.copytree(ENGINE/f,folder/f,ignore=ignore,symlinks=True)
     shutil.copytree(posts,folder/'src/posts')
     media=set()
+    mapping=read_map(STATE/'covers.json')
+    choices=categories(STATE,CATS,posts.parent)
+    selected={}
     for article in posts.glob('*.md'):
-        media.update(re.findall(r'/blog/media/([a-f0-9]{64}\.webp)',read(article)['body']))
+        doc=read(article);body=doc['body']
+        media.update(re.findall(r'/blog/media/([a-f0-9]{64}\.webp)',body))
+        art=article_art(STATE,mapping,article.stem,doc)
+        name=doc['category']
+        key=choices.get(name,doc['cover'])
+        if not art and key not in CATS.values():art=uploaded_art(STATE,key)
+        # Only adjust the temporary build copy. Keep the original post and its revision intact.
+        fallback=base_cover(CATS,name,key)
+        if not art and fallback!=doc['cover']:
+            copy=folder/'src/posts'/article.name
+            write(copy,pack({**doc,'cover':fallback}))
+            shutil.copystat(article,copy)
+        if art:
+            selected[article.stem]=art
+            media.update((art['large'],art['thumb']))
+    if selected:
+        write(folder/'src/covers.json',json.dumps(selected))
     if media:
         (folder/'public/media').mkdir()
         for f in media:
@@ -150,6 +174,7 @@ def runbuild(folder,posts):
             require(res.returncode==0,'构建未通过。线上未变，详情见 ~/Blog/build.log。')
     dist=folder/'dist'
     wanted={'index.html','about/index.html','archive/index.html','rss.xml','sitemap.xml','llms.txt','ui.js','theme.js','harbour-day.webp','harbour.webp','naiwa.svg','train.png','coffee.png','signal.png'}
+    wanted.add('comment-avatars.webp')
     wanted.update(p.stem+'/index.html' for p in posts.glob('*.md'))
     used=set(json.loads((folder/'media-used.json').read_text()))
     for name in media:
@@ -164,7 +189,7 @@ def runbuild(folder,posts):
         files.add(f)
     require(files==wanted and len(list((dist/'_astro').glob('Layout.*.css')))==1,'静态文件清单异常，已取消发布。')
     return dist
-def publish(action,slug='',initial=None):
+def publish(action,slug='',initial=None,category_change=None):
     if slug:check_slug(slug)
     v=VER/stamp();v.mkdir()
     try:
@@ -178,6 +203,11 @@ def publish(action,slug='',initial=None):
             check_slug(src.stem)
             shutil.copy2(src,posts/src.name)
         target=posts/(slug+'.md')
+        overrides=read_map(LIVE/'category-defaults.json')
+        if action=='更新分类封面':
+            require(LIVE.is_symlink() and category_change,'请选择分类。')
+            overrides[category_change[0]]=category_change[1]
+        if overrides:write(v/'category-defaults.json',json.dumps(overrides,ensure_ascii=False))
         if action=='发布':
             d=read(DRAFTS/target.name)
             require(d['body'].strip() and d['title'].strip(),'标题和正文不能为空。')
@@ -190,7 +220,7 @@ def publish(action,slug='',initial=None):
             d=read(target)
             if not (DRAFTS/target.name).exists():draft(DRAFTS/target.name,d)
             target.unlink()
-        elif action=='更新阅读样式':require(LIVE.is_symlink(),'站点未初始化。')
+        elif action in ('更新阅读样式','更新分类封面'):require(LIVE.is_symlink(),'站点未初始化。')
         else:require(initial is not None and not LIVE.exists(),'站点已经初始化。')
         for article in posts.glob('*.md'):
             read(article)

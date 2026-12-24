@@ -45,6 +45,13 @@
     apply();
   }
   restore();
+  // Readers who paused motion should not see the entrance play until ui.js arrives.
+  try { root.classList.toggle('still', localStorage.getItem('naiwa:still') === 'yes'); } catch {}
+  // style.css holds places for what ui.js reveals. Give them up if that module never loads or breaks.
+  root.dataset.js = '';
+  window.addEventListener('error', event => {
+    if (event.target.type === 'module' || event.filename?.includes('/blog/ui.js')) delete root.dataset.js;
+  }, true);
   document.addEventListener('DOMContentLoaded', () => {
     toggle = document.querySelector('#theme-toggle');
     choice = document.querySelector('#theme-choice');
@@ -58,4 +65,7 @@
   });
   window.addEventListener('pageshow', restore);
   document.addEventListener('visibilitychange', restore);
+  // Paper is white, and the dark palette prints as pale grey text.
+  window.addEventListener('beforeprint', () => { root.dataset.theme = 'light'; });
+  window.addEventListener('afterprint', apply);
 })();

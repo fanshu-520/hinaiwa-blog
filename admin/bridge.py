@@ -3,24 +3,49 @@ import sys, json, re, os, fcntl, base64, hashlib, zipfile
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 import engine as b
+from catalog import (add_category, categories, category_options, base_cover, read_map,
+                     article_art, studio_art, uploaded_art, remember_default)
 from validation import check_date, check_slug, require
 def rev(path):
     return hashlib.sha256(path.read_bytes()).hexdigest() if path.is_file() else ''
 def version():return b.LIVE.resolve().name
 def listing():
     posts=b.LIVE/'posts';docs=[]
+    covers=read_map(b.STATE/'covers.json')
+    options=category_options(b.STATE,b.CATS,b.LIVE)
     for state,folder in [('draft',b.DRAFTS),('live',posts),('trash',b.BIN)]:
         for p in b.listing(folder):
-            d=b.read(p);size=len(d.pop('body'))
+            d=b.read(p)
+            try:record=article_art(b.STATE,covers,p.stem,d)
+            except ValueError:record=None
+            art=studio_art({p.stem:record},b.MEDIA,p.stem)
+            name=d['category']
+            if name in options['categories']:
+                d['cover']=options['categories'][name]
+                if not art:art=options['coverLibrary'].get(options['categoryDefaults'][name])
+            size=len(d.pop('body'))
+            if art:d['thumb']=art['thumb']
             docs.append({**d,'id':p.stem,'state':state,'size':size,'rev':rev(p),'mtime':int(p.stat().st_mtime)})
     history=[]
     for v in sorted(b.VER.iterdir(),reverse=True):
         if (v/'label').is_file() and (v/'public/blog/index.html').exists():
             history.append(dict(id=v.name,label=(v/'label').read_text(),count=len(b.listing(v/'posts'))))
-    return dict(docs=docs,history=history,current=version(),site=b.CONF['site'])
+    return dict(docs=docs,history=history,current=version(),site=b.CONF['site'],**options)
 def main(r):
     a=r['action']
     if a=='list':return listing()
+    if a=='addCategory':
+        result=add_category(b.STATE,b.CATS,r.get('name'),r.get('cover'),b.write)
+        return dict(name=result['name'],**category_options(b.STATE,b.CATS,b.LIVE))
+    if a=='setCategoryCover':
+        require(r['current']==version(),'已有新版本，请刷新列表。')
+        name,key=r.get('name'),r.get('cover')
+        choices=categories(b.STATE,b.CATS,b.LIVE)
+        require(isinstance(name,str) and name in choices,'请选择已有分类。')
+        if key!=choices[name]:
+            remember_default(b.STATE,b.CATS,name,key,b.write)
+            b.publish('更新分类封面',category_change=(name,key))
+        return dict(current=version())
     if a=='new':return dict(id=b.stamp(),date=b.now().date().isoformat(),rev='',body='',category='技术',summary='',title='')
     if a=='import':
         kind=r['kind'].lower()
@@ -41,7 +66,11 @@ def main(r):
         require(src.is_file(),'文章已变化，请刷新')
         require(rev(src)==r['rev'],'文章在其他窗口有更新，请刷新。')
         require(src==p or not p.exists(),'这篇文章已有修改稿，请在草稿箱继续。')
-        return {**b.read(src),'id':slug,'summary':b.read(src)['summary'],'rev':rev(p)}
+        doc=b.read(src)
+        try:record=article_art(b.STATE,read_map(b.STATE/'covers.json'),slug,doc,preview=True)
+        except ValueError:record=None
+        art=studio_art({slug:record},b.MEDIA,slug)
+        return {**doc,'id':slug,'rev':rev(p),'art':art}
     if a=='restore':
         require(trash.is_file() and not p.exists() and rev(trash)==r['rev'],'草稿已变化，请刷新')
         trash.rename(p);return {}
@@ -54,11 +83,17 @@ def main(r):
         d=r['doc']
         body=b.safe(d['body'].replace('\r\n','\n'))
         category=d['category'];title=b.clean(d['title'])
-        require(category in b.CATS and len(title)<=100,'请检查标题和分类')
+        choices=categories(b.STATE,b.CATS,b.LIVE)
+        require(isinstance(category,str) and category in choices and len(title)<=100,'请检查标题和分类')
         check_date(d['date'])
         require(live.exists() or p.exists() or re.fullmatch(r'\d{8}-\d{6}-[a-f0-9]{6}',slug),'新文章地址无效')
         summary=b.clean(d['summary'])[:180]
-        b.draft(p,dict(body=body,title=title,date=d['date'],category=category,cover=b.CATS[category],summary=summary))
+        fields=dict(body=body,title=title,date=d['date'],category=category,
+                    cover=base_cover(b.CATS,category,choices[category]),summary=summary)
+        if 'coverChoice' in d:
+            if d['coverChoice']!='default':uploaded_art(b.STATE,d['coverChoice'])
+            fields['coverChoice']=d['coverChoice']
+        b.draft(p,fields)
         return dict(rev=rev(p))
     if a=='trash':
         require(p.exists(),'草稿不存在')

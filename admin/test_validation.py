@@ -4,6 +4,61 @@ import unittest
 from pathlib import Path
 
 from validation import NoRedirect, check_config, check_date, check_slug, local_opener
+from catalog import add_category, categories, cover_art, studio_art
+
+
+class CatalogTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.state = Path(tmp.name)
+        self.defaults = {'技术': 'signal', '旅行': 'train', '生活': 'coffee'}
+        self.photo = {'type': 'photo', 'thumb': 'a'*64+'.webp',
+                      'large': 'b'*64+'.webp', 'original': 'c'*64+'.webp'}
+        for field in ('thumb', 'large', 'original'):
+            (self.state / self.photo[field]).touch()
+
+    def add(self, name, cover='train'):
+        return add_category(self.state, self.defaults, name, cover,
+                            lambda path, data: path.write_text(data, encoding='utf-8'))
+
+    def test_categories_persist_independently_of_posts(self):
+        self.assertEqual(categories(self.state, self.defaults), self.defaults)
+        self.assertEqual(self.add('  摄影  ')['name'], '摄影')
+        self.add('AI   笔记', 'coffee')
+        self.assertEqual(categories(self.state, self.defaults),
+                         {**self.defaults, '摄影': 'train', 'AI 笔记': 'coffee'})
+
+    def test_invalid_and_duplicate_categories_do_not_change_the_index(self):
+        self.add('AI')
+        for name in [None, '', '  ', '技术', ' ai ', '全部', '全部分类', 'a'*25,
+                     'a\nb', 'a\u202eb', '<img>']:
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                self.add(name)
+        with self.assertRaises(ValueError):
+            self.add('摄影', '../x')
+        self.assertEqual(categories(self.state, self.defaults), {**self.defaults, 'AI': 'train'})
+
+    def test_photo_requires_original_in_body_for_listing_and_publication(self):
+        mapping = {'post': self.photo}
+        source = '/blog/media/' + self.photo['original']
+        self.assertEqual(cover_art(mapping, 'post', source), self.photo)
+        self.assertIsNone(cover_art(mapping, 'post', 'removed'))
+        self.assertIsNone(studio_art(mapping, self.state, 'post', 'removed'))
+        self.assertEqual(studio_art(mapping, self.state, 'post')['original'], source)
+        self.assertIsNone(studio_art(mapping, self.state, 'other', source))
+
+    def test_type_cover_and_missing_assets(self):
+        art = {k: self.photo[k] for k in ('thumb', 'large')}
+        mapping = {'post': {**art, 'type': 'type'}}
+        self.assertEqual(studio_art(mapping, self.state, 'post', ''),
+                         {k: '/blog/media/' + v for k, v in art.items()})
+        (self.state / art['large']).unlink()
+        self.assertIsNone(studio_art(mapping, self.state, 'post'))
+        mapping['post']['thumb'] = '../private.webp'
+        self.assertIsNone(studio_art(mapping, self.state, 'post'))
+        with self.assertRaises(ValueError):
+            cover_art(mapping, 'post', '')
 
 
 class ConfigTests(unittest.TestCase):

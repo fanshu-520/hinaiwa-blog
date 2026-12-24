@@ -7,8 +7,8 @@ const used=new Set();
 function check(node,name){
  if(node.tagName){
   const tag=node.tagName, attrs=Object.fromEntries(node.attrs.map(a=>[a.name,a.value]));
-  assert(!['iframe','style','embed','object','base','form','foreignObject'].includes(tag),name);
-  if(tag==='script')assert(['/blog/theme.js?v=1','/blog/ui.js?v=14'].includes(attrs.src)&&node.childNodes.length===0,name);
+  assert(!['iframe','video','style','embed','object','base','form','foreignObject'].includes(tag),name);
+  if(tag==='script')assert(['/blog/theme.js?v=2','/blog/ui.js?v=18'].includes(attrs.src)&&node.childNodes.length===0,name);
   for(const [k,v] of Object.entries(attrs)){
    assert(!/^on|^style$|^srcdoc$/i.test(k),name);
    if(k!=='src'&&k!=='href')continue;
@@ -28,7 +28,11 @@ for(const f of paths){
  assert(!lstatSync(name).isSymbolicLink());
  if(lstatSync(name).isDirectory())continue;
  assert(f==='llms.txt'||/^[\w./-]+\.(html|css|js|png|svg|webp|xml)$/.test(f),f);
- if(f.endsWith('.html'))check(parse(readFileSync(name,'utf8')),name);
+ if(/\.(?:html|css|js|svg|xml|txt)$/.test(f)){
+  const text=readFileSync(name,'utf8');
+  assert(!/\/blog\/media\/[a-f0-9]{64}\.(?:mp4|webm)/i.test(text),name+' 含私有视频地址，请先改为平台视频链接。');
+  if(f.endsWith('.html'))check(parse(text),name);
+ }
 }
 const rootFiles=['sitemap.xml','llms.txt'];
 for(const path of [...rootFiles,'rss.xml','index.html','ui.js','theme.js','harbour.webp','harbour-day.webp'])assert(paths.includes(path)&&lstatSync(join('dist',path)).isFile(),path);

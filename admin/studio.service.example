@@ -3,6 +3,10 @@ Description=Naiwa private web editor
 After=network.target
 
 [Service]
+# WRITER is a dedicated non-root writer, distinct from the nezha-tunnel DynamicUser.
+# Serve https://studio.example.org/ only via the authenticated tunnel to 127.0.0.1:8787.
+# WRITER needs /proc/net/tcp, getent and connect access to /run/naiwa-auth/studio.sock.
+# Keep the IP restrictions below. Assertion verification uses a local Unix socket.
 Type=exec
 User=WRITER
 Group=WRITER

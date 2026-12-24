@@ -11,6 +11,6 @@ const absolute=new Intl.DateTimeFormat('sv-SE',{
   {post.aiGenerated && <span class="ai-label">AI 生成</span>}
   <span class="last-edit">
     <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>
-    <time data-edited datetime={post.updatedAt} title={'香港时间 '+absolute}>上次编辑于 {absolute.slice(0,16)}（香港时间）</time>
+    <time data-edited datetime={post.updatedAt} title={'香港时间 '+absolute}>上次编辑于 {absolute.slice(0,10)}<span> {absolute.slice(11,16)}（香港时间）</span></time>
   </span>
 </span>

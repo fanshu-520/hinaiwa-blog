@@ -1,10 +1,13 @@
 const el=<T extends HTMLElement=HTMLElement>(q:string)=>document.querySelector<T>(q)!;
 const all=(q:string)=>[...document.querySelectorAll<HTMLElement>(q)];
-const dialog=el<HTMLDialogElement>('dialog'), input=el<HTMLInputElement>('input');
+const dialog=el<HTMLDialogElement>('dialog'), input=el<HTMLInputElement>('dialog input');
 const results=all('.results a');
 function search(){
- const query=input.value.trim().toLowerCase();
- for(const link of results)link.hidden=!(link.textContent+' '+link.dataset.info).toLowerCase().includes(query);
+ const words=input.value.trim().toLowerCase().split(/\s+/);
+ for(const link of results){
+  const text=(link.textContent+' '+link.dataset.info).toLowerCase();
+  link.hidden=!words.every(word=>text.includes(word))
+ }
  el('.results p').hidden=results.some(link=>!link.hidden)
 }
 function openSearch(){input.value='';search();dialog.showModal();input.focus()}
@@ -15,6 +18,7 @@ input.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)results.find(a=>!a.hidden
 el('#close').onclick=()=>dialog.close();
 dialog.onclick=e=>{if(e.target===dialog&&!(dialog.matches(':hover')))dialog.close()};
 document.addEventListener('keydown',e=>{
+ if(e.isComposing||e.target instanceof Element&&e.target.closest('input,textarea,select,[contenteditable]'))return;
  if(!dialog.open&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&e.key==='/'){e.preventDefault();openSearch()}
 });
 const progress=el<HTMLProgressElement>('progress');
@@ -856,3 +860,38 @@ function setupArchive(archive: HTMLElement) {
 }
 const archiveRoot = document.querySelector<HTMLElement>('#archive');
 if (archiveRoot) setupArchive(archiveRoot);
+
+function setupOwnerLink(link: HTMLAnchorElement) {
+  const hint = 'naiwa.owner.hint';
+  let generation = 0;
+  function reset() {
+    generation++;
+    link.href = '/account/';
+    link.textContent = '站长登录';
+  }
+  async function refresh() {
+    reset();
+    if (document.visibilityState !== 'visible') return;
+    const request = generation;
+    try {
+      // The hint only avoids a session request for ordinary visitors.
+      if (localStorage.getItem(hint) !== '1') return;
+      const response = await fetch('/account/owner/session', {
+        method: 'GET', mode: 'same-origin', credentials: 'same-origin',
+        cache: 'no-store', redirect: 'manual', signal: AbortSignal.timeout(5000)
+      });
+      if (response.status !== 200 || (await response.json())?.role !== 'owner') return;
+      if (request !== generation || localStorage.getItem(hint) !== '1') return;
+      link.href = '/account/owner/';
+      link.textContent = '站长中心';
+    } catch { /* Storage blocked, signed out or offline. Keep the public link. */ }
+  }
+  window.addEventListener('pageshow', refresh);
+  window.addEventListener('pagehide', reset);
+  document.addEventListener('visibilitychange', refresh);
+  window.addEventListener('storage', event => {
+    if (event.key === null || (event.key === hint && event.newValue !== '1')) reset();
+  });
+}
+const ownerLink = document.querySelector<HTMLAnchorElement>('[data-owner-link]');
+if (ownerLink) setupOwnerLink(ownerLink);

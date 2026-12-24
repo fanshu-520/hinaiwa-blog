@@ -1,0 +1,54 @@
+---
+interface Props { slug: string }
+const {slug}=Astro.props;
+---
+<section id="discussion" class="discussion" data-discussion={slug} aria-labelledby="discussion-title" data-nosnippet hidden>
+  <div class="discussion-title">
+    <h2 id="discussion-title">评论</h2>
+    <button type="button" class="like-post" data-like aria-pressed="false" disabled>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.4 5.6a5.5 5.5 0 0 0-7.8 0l-.6.6-.6-.6a5.5 5.5 0 0 0-7.8 7.8l8.4 8.1 8.4-8.1a5.5 5.5 0 0 0 0-7.8Z"/></svg>
+      <span data-like-label>点赞</span><b data-like-count>–</b>
+    </button>
+  </div>
+  <div data-like-message role="status"></div>
+  <p data-closed role="status" hidden>这篇文章已关闭评论，仍可点赞。</p>
+  <div class="comment-editor" data-editor hidden>
+    <div class="comment-contact">
+      <label>邮箱（必填）<input data-email type="email" maxlength="254" required pattern=".+@.+\..{2,}" autocomplete="off"
+        autocapitalize="none" spellcheck="false" aria-describedby="email-domains email-notice" placeholder="填写常用邮箱"/></label>
+      <span id="email-domains" data-domains></span>
+      <span id="email-notice">评论默认显示打码邮箱（如 n***@g***.com）。完整邮箱仅供博主查看。</span>
+    </div>
+    <div class="comment-byline" role="group" aria-label="公开署名">
+      <span>公开署名</span>
+      <button type="button" data-masked aria-pressed="true">打码邮箱</button>
+      <button type="button" data-random aria-pressed="false">随机昵称</button>
+      <div data-signature hidden>
+        <bdi data-chosen role="status"></bdi>
+        <button type="button" data-shuffle>换一个</button>
+      </div>
+    </div>
+    <label>留言<textarea data-body rows="4" maxlength="800" placeholder="写下你的想法…" aria-describedby="comment-notice"></textarea></label>
+    <div class="comment-hint" id="comment-notice">
+      <span data-notice></span><span data-length>0 / 800</span>
+    </div>
+    <div class="comment-hint">全站每天限评一次，待审核也计入，北京时间零点重置。提交时用 IP 和浏览器指纹摘要防刷，共用网络可能共用名额。</div>
+    <div data-verification></div>
+    <div class="comment-verify">
+      <span data-verify-message role="status"></span>
+      <button type="button" data-verify-retry hidden>重新验证</button>
+    </div>
+    <div class="comment-action">
+      <span data-message role="status"></span>
+      <button type="button" data-submit disabled>发表评论</button>
+    </div>
+  </div>
+  <section data-mine hidden aria-label="我的待审核评论">
+    <ol data-pending-list aria-label="我的待审核评论" aria-live="polite"></ol>
+    <div data-mine-message role="status"></div>
+    <button type="button" data-mine-more hidden>加载更多待审核评论</button>
+  </section>
+  <ol data-comments aria-label="已公开的评论"></ol>
+  <div data-list-message role="status">正在加载评论…</div>
+  <button type="button" data-more hidden>加载更多评论</button>
+</section>

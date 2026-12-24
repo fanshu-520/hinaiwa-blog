@@ -3,7 +3,7 @@ import {posts} from './data';
 import './style.css';
 import './reader.css';
 import './theme.css';
-const {title,shareImage='/blog/harbour.webp',desc="奶娃的个人博客，记录网络技术、旅行见闻和咖啡日常。",tab,article}=Astro.props;
+const {title,shareImage='/blog/harbour.webp',desc="奶蛙的个人博客，记录网络技术、旅行见闻和咖啡日常。",tab,article}=Astro.props;
 const url=new URL(Astro.url.pathname,Astro.site);
 const image=new URL(shareImage,Astro.site);
 const links=[['首页','/blog/'],['归档','/blog/archive/'],['关于','/blog/about/']];
@@ -15,12 +15,12 @@ const links=[['首页','/blog/'],['归档','/blog/archive/'],['关于','/blog/ab
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/>
 <meta name="theme-color" content="#0c1021"/>
 <title>{title} · Hi, Naiwa</title>
-<meta name="description" content={desc}/>
+<meta name="description" content={Astro.props.searchDesc ?? desc}/>
 <meta name="robots" content="max-image-preview:large"/>
 <meta property="og:url" content={url}/>
 <meta property="og:type" content={article?'article':'website'}/>
 <meta property="og:locale" content="zh_CN"/>
-<meta property="og:site_name" content="奶娃的博客"/>
+<meta property="og:site_name" content="奶蛙的博客"/>
 <meta property="og:title" content={title}/><meta property="og:description" content={desc}/>
 <meta property="og:image" content={image}/>
 {article && <>
@@ -34,9 +34,9 @@ const links=[['首页','/blog/'],['归档','/blog/archive/'],['关于','/blog/ab
 <meta name="twitter:image" content={image}/>
 <link rel="canonical" href={url}/>
 <link rel="icon" type="image/svg+xml" href="/blog/naiwa.svg"/>
-<link rel="alternate" type="application/rss+xml" title="奶娃的博客" href="/blog/rss.xml"/>
-<script is:inline src="/blog/theme.js?v=1"></script>
-<script is:inline type="module" src="/blog/ui.js?v=14"></script>
+<link rel="alternate" type="application/rss+xml" title="奶蛙的博客" href="/blog/rss.xml"/>
+<script is:inline src="/blog/theme.js?v=2"></script>
+<script is:inline type="module" src="/blog/ui.js?v=18"></script>
 </head>
 <body class:list={{home:tab==='首页'}}>
 <a class="skip" href="#main">跳到正文</a>
@@ -88,6 +88,7 @@ const links=[['首页','/blog/'],['归档','/blog/archive/'],['关于','/blog/ab
   <div class="site-links" role="navigation" aria-label="页脚链接">
     <a href="/">返回导航站<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M6 18 18 6M6 6h12v12"/></svg></a>
     <a href="/blog/rss.xml" type="application/rss+xml"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M5 19h.01M4 11a9 9 0 0 1 9 9M4 4a16 16 0 0 1 16 16"/></svg>订阅 RSS</a>
+    <a data-owner-link href="/account/">站长登录</a>
     <a href="#main">回到顶部<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M12 20V4M5 11l7-7 7 7"/></svg></a>
   </div>
 </div>

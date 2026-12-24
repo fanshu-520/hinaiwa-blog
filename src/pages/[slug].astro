@@ -3,16 +3,20 @@ import Layout from '../Layout.astro';
 import Reads from '../Reads.astro';
 import PostInfo from '../PostInfo.astro';
 import {posts} from '../data';
+import {readFile} from 'node:fs/promises';
+import {imageMetadata} from 'astro/assets/utils';
 import {parseFragment, serialize} from 'parse5';
 import {recommend} from '../related.mjs';
 import Recommendations from '../Recommendations.astro';
+import Discussion from '../Discussion.astro';
 export function getStaticPaths(){
   const suggested = recommend(posts);
   return posts.map(p=>({params:{slug:p.slug},props:{p,others:suggested.get(p.slug)}}));
 }
 const {p,others}=Astro.props;
 const bodyImage = p.html.match(/<img\b[^>]*\bsrc="(\/blog\/media\/[0-9a-f]{64}\.webp)"/)?.[1];
-const articleImage = bodyImage ?? '/blog/'+p.cover+'.png';
+const hero = p.art ? '/blog/media/'+p.art.large : '/blog/'+p.cover+'.png';
+const articleImage = p.art ? hero : (bodyImage ?? hero);
 const doc = parseFragment(p.html);
 const textOf = (node: any): string => node.value ?? (node.childNodes ?? []).map(textOf).join('');
 const headings = doc.childNodes.flatMap(node =>
@@ -22,6 +26,13 @@ const headings = doc.childNodes.flatMap(node =>
   node.attrs.push({name:'id',value:id});
   return {id, label:textOf(node), sub:node.tagName==='h3'};
 });
+// Body images load late. Their real size keeps the text below from jumping.
+const imagesIn = (node: any): any[] => node.tagName==='img' ? [node] : (node.childNodes ?? []).flatMap(imagesIn);
+for (const image of imagesIn(doc)) {
+  const src = image.attrs.find((at: any)=>at.name==='src')?.value ?? '';
+  const size = await readFile('public'+src.slice('/blog'.length)).then(imageMetadata).catch(()=>null);
+  if (size) image.attrs.push({name:'width',value:String(size.width)},{name:'height',value:String(size.height)});
+}
 ---
 <Layout title={p.title} desc={p.summary} article={p} shareImage={articleImage}>
 <progress max="1" value="0" aria-label="阅读进度"></progress>
@@ -45,13 +56,14 @@ const headings = doc.childNodes.flatMap(node =>
   <strong class={p.cover} itemprop="articleSection">{p.category}</strong>
   <time itemprop="datePublished" datetime={p.date}>{p.date}</time>
   <span itemprop="author" itemscope itemtype={p.aiGenerated?'https://schema.org/Organization':'https://schema.org/Person'}>
-    <a itemprop="url" href="/blog/about/"><span itemprop="name">{p.aiGenerated?'奶娃的博客':'奶娃'}</span></a>
+    <a itemprop="url" href="/blog/about/"><span itemprop="name">{p.aiGenerated?'奶蛙的博客':'奶蛙'}</span></a>
   </span>
   <span>{p.minutes} 分钟阅读</span><Reads slug={p.slug} detail/>
 </div>
 <PostInfo post={p}/>
-<img class="banner" src={'/blog/'+p.cover+'.png'} alt="" width="240" height="124"/>
+<img class={p.art?'banner journal-cover':'banner'} src={hero} alt="" width={p.art?1200:240} height={p.art?620:124}/>
 <div class="prose" itemprop="articleBody" set:html={serialize(doc)}></div>
+<Discussion slug={p.slug}/>
 {others.length>0&&<Recommendations entries={others} placement="end"/>}
 </article>
 <aside class="reading-side" aria-label="阅读工具">

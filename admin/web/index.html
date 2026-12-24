@@ -1,12 +1,13 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>奶娃 · 写作台</title><meta name="studio" content="SESSION_TOKEN"><link rel="icon" href="/naiwa.svg"><link rel="stylesheet" href="/reader.css"><link rel="stylesheet" href="/style.css"><script defer src="/bundle.js"></script></head>
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>奶蛙 · 写作台</title><meta name="studio" content="SESSION_TOKEN"><link rel="icon" href="/naiwa.svg"><link rel="stylesheet" href="/reader.css"><link rel="stylesheet" href="/style.css"><script defer src="/bundle.js"></script></head>
 <body>
 <section id="desk">
 <aside><div class="brand"><img src="/naiwa.svg" alt="" width="40" height="40"><b>Hi, Naiwa<small>写作台</small></b></div>
 <nav><button data-page="all" class="on"><i data-i="Files"></i>所有文章<span></span></button><button data-page="draft"><i data-i="NotepadText"></i>草稿箱<span></span></button><button data-page="live"><i data-i="BookOpen"></i>已发布<span></span></button>
-<hr><button data-page="history"><i data-i="History"></i>发布记录</button><button data-page="trash"><i data-i="Trash2"></i>回收站</button></nav>
+<hr><button id="moderation" aria-haspopup="dialog"><i data-i="ShieldCheck"></i>评论审核</button>
+<button data-page="history"><i data-i="History"></i>发布记录</button><button data-page="trash"><i data-i="Trash2"></i>回收站</button></nav>
 <div class="scene"></div><a id="site" target="_blank" rel="noreferrer"><i data-i="Globe"></i>访问博客<i data-i="ArrowUpRight"></i></a></aside>
 <main>
-<header><span>奶娃的博客 <em> / </em> 内容管理</span><div class="private"><i data-i="ShieldCheck"></i> SSH 私密访问</div></header>
+<header><span>奶蛙的博客 <em> / </em> 内容管理</span><button class="session-retry" aria-haspopup="dialog" hidden>重新登录</button><a class="private" href="https://auth.example.org/account" target="_blank" rel="noopener noreferrer"><i data-i="ShieldCheck"></i>奶蛙站长账号<i data-i="ArrowUpRight"></i></a></header>
 <details class="site-stats" hidden>
 <summary title="查看统计口径与历史估算">
 <span>当前在线 <b data-stat="online"></b></span>
@@ -16,23 +17,76 @@
 <p data-breakdown></p>
 </details>
 <div class="heading"><div><h1 id="heading">所有文章</h1><p id="sub">正在读取文章…</p></div><div class="row"><button id="bring"><i data-i="Upload"></i>导入</button><button id="new" class="primary"><i data-i="Plus"></i>写文章</button></div></div>
-<div id="tools"><label class="search"><i data-i="Search"></i><input id="q" type="search" placeholder="搜索标题、摘要…" aria-label="搜索文章"><kbd>/</kbd></label><select id="filter" aria-label="分类"><option value="">全部分类</option><option>技术</option><option>旅行</option><option>生活</option></select></div>
-<div id="items"></div>
+<div id="tools"><label class="search"><i data-i="Search"></i><input id="q" type="search" placeholder="搜索标题、摘要…" aria-label="搜索文章"><kbd>/</kbd></label>
+<div class="row category-tools"><select id="filter" aria-label="分类"><option value="">全部分类</option></select>
+<button id="manage-defaults" aria-haspopup="dialog" disabled>分类封面</button>
+<button id="add-filter-category" class="add-category" aria-haspopup="dialog" disabled><i data-i="Plus"></i>新增分类</button></div></div>
+<button id="retry-list" hidden>重新读取文章</button><div id="items"></div>
 </main></section>
 <section id="work" hidden>
-<header><div class="row"><button id="back" title="返回文章列表"><i data-i="ArrowLeft"></i>返回</button><span id="status" role="status">草稿</span></div><div class="modes"><button data-m="rich" class="on">富文本</button><button data-m="md">Markdown</button><button id="split"><i data-i="Columns2"></i>预览</button></div>
-<div class="row"><button id="save">存草稿</button><button class="primary" id="publish"><i data-i="Send"></i>发布</button></div></header>
+<header><div class="row"><button id="back" title="返回文章列表"><i data-i="ArrowLeft"></i>返回</button><span id="status" role="status">草稿</span><button class="session-retry" aria-haspopup="dialog" hidden>重新登录</button></div><div class="modes"><button data-m="rich" class="on">富文本</button><button data-m="md">Markdown</button><button id="split"><i data-i="Columns2"></i>预览</button></div>
+<div class="row"><a class="private" href="https://auth.example.org/account" target="_blank" rel="noopener noreferrer" aria-label="奶蛙站长账号" title="奶蛙站长账号"><i data-i="ShieldCheck"></i><span>奶蛙站长账号</span></a><button id="save">存草稿</button><button class="primary" id="publish"><i data-i="Send"></i>发布</button></div></header>
 <div id="paper">
 <div id="edit">
 <div class="titlebox"><input id="title" placeholder="写下文章标题" aria-label="文章标题" maxlength="100">
-<div class="row"><select id="category" aria-label="文章分类"><option>技术</option><option>旅行</option><option>生活</option></select><span id="count"></span><button id="details">编辑摘要</button></div>
-<textarea id="summary" hidden rows="2" maxlength="180" placeholder="可选。留空时从正文生成摘要，发布前可以修改。"></textarea></div>
+<div class="row"><select id="category" aria-label="文章分类"></select>
+<button id="add-category" class="add-category" aria-haspopup="dialog" disabled><i data-i="Plus"></i>新增分类</button>
+<span id="count"></span><button id="details">编辑摘要</button></div>
+<textarea id="summary" hidden rows="2" maxlength="180" placeholder="可选。留空时从正文生成摘要，发布前可以修改。"></textarea>
+<div class="cover-picker" role="group" aria-label="文章封面">
+<img id="cover-thumb" width="120" height="62" alt="当前文章封面">
+<div class="row">
+<button type="button" id="choose-cover" aria-describedby="cover-hint"><i data-i="Upload"></i><span>上传封面</span></button>
+<button type="button" id="reset-cover" title="恢复分类默认封面" hidden>恢复默认</button>
+</div>
+<small id="cover-hint">静态 JPG、PNG 或 WebP，最大 8 MB，居中裁切。封面会存入草稿，发布后生效。</small>
+<input type="file" id="cover-file" accept="image/jpeg,image/png,image/webp" hidden>
+</div>
+<div class="comment-policy">
+<label><input id="allow-comments" type="checkbox" role="switch" aria-describedby="comment-hint" disabled>允许评论</label>
+<small id="comment-hint">立即生效，无需发布。关闭后仍可查看历史评论和点赞。</small>
+<span id="comment-status" role="status"></span>
+<button type="button" id="comment-retry" hidden>重新读取</button>
+</div></div>
 <div id="bar" role="toolbar" aria-label="格式工具"></div>
 <div id="rich" class="prose"></div><textarea id="raw" spellcheck="false" placeholder="用 Markdown 写作…" aria-label="Markdown 正文" hidden></textarea>
 </div>
 <div id="preview" hidden><div class="prevlabel">阅读预览 <button id="closeprev" aria-label="关闭预览"><i data-i="X"></i></button></div><h1 id="pvtitle"></h1><img id="cover" alt=""><div class="prose" id="pvtext"></div></div>
 </div></section>
 <input type="file" id="import" hidden><input type="file" id="pic" accept="image/png,image/jpeg,image/webp" hidden>
+<dialog id="video-upload" aria-labelledby="video-heading">
+<form id="video-form">
+<h2 id="video-heading">上传视频到写作台</h2>
+<p>文件仅供私密预览。发布前，请用 YouTube、哔哩哔哩或抖音链接替换上传的视频。</p>
+<label>MP4 或 WebM，最大 200 MiB<input id="video-file" type="file" accept="video/mp4,video/webm,.mp4,.webm" required></label>
+<progress id="video-progress" max="100" value="0" aria-label="上传进度" hidden></progress>
+<p id="video-status" role="status" hidden></p>
+<div class="row"><button type="button" id="video-cancel">取消</button><button type="submit" class="primary">上传并插入</button></div>
+</form></dialog>
 <dialog id="modal"><form method="dialog"><h2 id="question"></h2><p id="description"></p><div id="extra"></div><div class="row"><button value="cancel" formnovalidate>取消</button><button class="primary" id="ok" value="ok">确定</button></div></form></dialog>
+<dialog id="category-modal" aria-labelledby="category-heading"><form method="dialog" id="category-form">
+<h2 id="category-heading">新增分类</h2>
+<p id="category-guide">分类会保存在写作台，发布该分类的首篇文章后才会显示在博客上。</p>
+<label id="new-category-field">分类名称<input name="name" placeholder="例如，摄影" maxlength="24" required autofocus autocomplete="off"></label>
+<label id="existing-category-field" hidden>选择分类<select name="existing"></select></label>
+<fieldset><legend>默认封面</legend><div id="default-gallery">
+<label><input type="radio" name="cover" value="signal" checked><img src="/signal.png" alt="">信号</label>
+<label><input type="radio" name="cover" value="train"><img src="/train.png" alt="">列车</label>
+<label><input type="radio" name="cover" value="coffee"><img src="/coffee.png" alt="">咖啡</label>
+</div></fieldset>
+<input id="category-file" type="file" accept="image/jpeg,image/png,image/webp" hidden>
+<button id="upload-default" type="button"><i data-i="Upload"></i>上传默认封面</button>
+<small>JPG、PNG 或 WebP，最大 8 MB，居中裁切。已单独设置封面的文章不受影响。</small>
+<p role="status" id="default-status" hidden></p>
+<p id="category-error" role="alert" hidden></p>
+<div class="row"><button type="button" id="category-cancel">取消</button><button type="submit" class="primary">创建分类</button></div>
+</form></dialog>
+<dialog id="session-dialog" aria-labelledby="session-title" aria-describedby="session-guide">
+<h2 id="session-title">请重新登录奶蛙站长账号</h2>
+<p id="session-guide">未保存的内容仍在本页，请勿刷新或关闭。登录后回到这里检查登录，再手动保存草稿或重试操作。</p>
+<a href="https://studio.example.org/" target="_blank" rel="noopener noreferrer" autofocus>在新标签页登录<i data-i="ArrowUpRight"></i></a>
+<p id="session-feedback" role="status" hidden></p>
+<div class="row"><button id="session-dismiss">稍后登录</button><button class="primary" id="session-check">检查登录</button></div>
+</dialog>
 <div id="toast" role="status" hidden></div>
 </body></html>

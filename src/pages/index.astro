@@ -3,13 +3,18 @@ import Layout from '../Layout.astro';
 import Reads from '../Reads.astro';
 import PostInfo from '../PostInfo.astro';
 import {posts,groups} from '../data';
+const blogName='奶蛙的博客';
+const previousName='奶娃的博客';
 ---
-<Layout title="奶娃的博客" tab="首页">
-<section class="hero">
+<Layout title={blogName} tab="首页" searchDesc={blogName+'（原名「'+previousName+'」），记录网络技术、旅行见闻和咖啡日常。'}>
+<section class="hero" itemscope itemtype="https://schema.org/Blog">
+<meta itemprop="name" content={blogName}/>
+<meta itemprop="alternateName" content={previousName}/>
+<link itemprop="url" href={new URL('/blog/',Astro.site)}/>
 <div class="scenery" aria-hidden="true"><canvas></canvas></div>
 <div class="wrap intro">
 <div class="eyebrow"><i></i> NAIWA’S JOURNAL</div>
-<h1>奶娃的博客<span>.</span></h1>
+<h1>{blogName}<span>.</span></h1>
 <p>写点技术，记点旅途，偶尔聊聊咖啡。</p>
 <a href="#articles" class="read">浏览文章 <svg viewBox="0 0 24 24"><path d="M12 4v16m-7-7 7 7 7-7"/></svg></a>
 </div>
@@ -21,8 +26,8 @@ import {posts,groups} from '../data';
 </section>
 <section id="articles" class="wrap">
 <div class="heading"><h2>最新文章</h2><div class="filters" role="group" aria-label="按分类筛选" hidden>{['全部',...groups].map((g,i)=><button aria-pressed={i===0?'true':'false'}>{g}</button>)}</div></div>
-<div class="grid">{posts.map(p=><a class="card" href={p.href} data-group={p.category}>
-<div class="picture"><img src={'/blog/'+p.cover+'.png'} alt="" width="240" height="124"/><Reads slug={p.slug}/></div>
+<div class="grid">{posts.map((p,i)=><a class="card" href={p.href} data-group={p.category}>
+<div class="picture"><img class={p.art?'journal-cover':undefined} src={p.thumb} alt="" width={p.art?600:240} height={p.art?310:124} decoding="async" loading={i<3?'eager':'lazy'}/><Reads slug={p.slug}/></div>
 <div class="detail"><div class="meta"><strong class={p.cover}>{p.category}</strong><time datetime={p.date}>{p.date.replaceAll('-','.')}</time><span>{p.minutes} 分钟阅读</span></div>
 <h3>{p.title}</h3><p>{p.summary}</p><PostInfo post={p}/></div></a>)}</div>
 </section>

@@ -183,3 +183,79 @@ test('blog and studio explain the daily IP rule and the historical baseline',()=
   assert.match(detail.textContent,/按香港时间，同一 IP 每天全站只计一次/);
  }
 });
+
+function ownerFixture() {
+  const events = {}, requests = [], link = {};
+  const state = {hint: null, events, requests, link, response: {status: 200, json: async () => ({role:'owner'})}};
+  const listen = (event, callback) => { events[event] = callback; };
+  const document = {visibilityState:'visible', addEventListener:listen};
+  state.document = document;
+  const localStorage = {getItem(key) {
+    if (state.blocked) throw Error('storage blocked');
+    return key === 'naiwa.owner.hint' ? state.hint : null;
+  }};
+  const fetch = async (path, options) => {
+    requests.push({path, ...options});
+    if (state.response instanceof Error) throw state.response;
+    return state.response;
+  };
+  const setup = runInNewContext(js.match(/^function setupOwnerLink\([\s\S]*?^}/m)[0] + '\nsetupOwnerLink',
+    {document, window:{addEventListener:listen}, localStorage, fetch, AbortSignal});
+  setup(link);
+  return state;
+}
+const publicLink = {href:'/account/', textContent:'站长登录'};
+const ownerHome = {href:'/account/owner/', textContent:'站长中心'};
+
+test('the shared footer works without storage and ordinary visits make no session request', async () => {
+  const template = readFileSync(new URL('../src/Layout.astro',import.meta.url),'utf8');
+  assert.match(template, /<footer\b[\s\S]*?<a data-owner-link href="\/account\/">站长登录<\/a>/);
+  const s = ownerFixture();
+  await s.events.pageshow();
+  s.hint = 'true';
+  await s.events.visibilitychange();
+  s.hint = '1';
+  s.blocked = true;
+  await s.events.pageshow();
+  assert.equal(s.requests.length,0);
+  assert.deepEqual(s.link,publicLink);
+});
+
+test('only a fresh owner response changes the link, with no caching or redirects', async () => {
+  const s = ownerFixture();
+  s.hint = '1';
+  await s.events.pageshow();
+  assert.deepEqual(s.link,ownerHome);
+  const {signal,...request} = s.requests[0];
+  assert.deepEqual(request,{path:'/account/owner/session',method:'GET',mode:'same-origin',
+    credentials:'same-origin',cache:'no-store',redirect:'manual'});
+  s.document.visibilityState = 'hidden';
+  await s.events.visibilitychange();
+  assert.deepEqual(s.link,publicLink);
+  assert.equal(s.requests.length,1);
+  s.document.visibilityState = 'visible';
+  await s.events.visibilitychange();
+  assert.deepEqual(s.link,ownerHome);
+  assert.equal(s.requests.length,2);
+  s.events.storage({key:'naiwa.owner.hint',newValue:null});
+  assert.deepEqual(s.link,publicLink);
+  for (s.response of [{status:302}, {status:401}, {status:200,json:async()=>({role:'reader'})},
+    {status:200,json:async()=>{throw SyntaxError()}}, new Error('offline')]) {
+    await s.events.pageshow();
+    assert.deepEqual(s.link,publicLink);
+  }
+});
+
+test('a late owner response cannot undo sign-out or survive page restore', async () => {
+  const s = ownerFixture();
+  s.hint = '1';
+  let resolve;
+  s.response = new Promise(done => { resolve = done; });
+  const previous = s.events.pageshow();
+  s.events.pagehide();
+  s.response = {status:401};
+  await s.events.pageshow();
+  resolve({status:200,json:async()=>({role:'owner'})});
+  await previous;
+  assert.deepEqual(s.link,publicLink);
+});
