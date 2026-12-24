@@ -1,0 +1,47 @@
+[Unit]
+Description=Naiwa private article discussion
+After=local-fs.target network.target
+
+[Service]
+DynamicUser=yes
+Group=naiwa-metrics
+StateDirectory=naiwa-discussion
+StateDirectoryMode=0700
+RuntimeDirectory=naiwa-discussion
+RuntimeDirectoryMode=0750
+UMask=0077
+Environment=BLOG_PUBLIC=/srv/journal/current/public/blog
+ExecStart=/usr/bin/python3 -I -B /opt/naiwa-discussion/server.py
+LoadCredential=turnstile.json:/etc/naiwa-discussion/turnstile.json
+Restart=on-failure
+RestartSec=3s
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectHome=yes
+ProtectSystem=strict
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+ProcSubset=pid
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+SystemCallFilter=@system-service
+SystemCallArchitectures=native
+LimitCORE=0
+MemoryMax=128M
+TasksMax=20
+CPUQuota=50%
+
+[Install]
+WantedBy=multi-user.target
